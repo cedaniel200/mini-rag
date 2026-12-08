@@ -33,6 +33,9 @@ def test_embed_returns_one_vector_per_text():
     assert vectors == [[0.1, 0.2], [0.3, 0.4]]
     assert session.calls[0]["json"]["input"] == ["a", "b"]
     assert session.calls[0]["json"]["input_type"] == "query"
+    assert session.calls[0]["json"]["modality"] == "text"
+    assert session.calls[0]["json"]["encoding_format"] == "float"
+    assert session.calls[0]["json"]["truncate"] == "END"
 
 
 def test_complete_returns_the_message_without_spaces():

@@ -61,6 +61,9 @@ class NvidiaClient:
             "model": self._embedding_model,
             "input": list(texts),
             "input_type": input_type,
+            "modality": "text",
+            "encoding_format": "float",
+            "truncate": "END",
         }
         data = self._post("/embeddings", payload)
         return [item["embedding"] for item in data["data"]]
