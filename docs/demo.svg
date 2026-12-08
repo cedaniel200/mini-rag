@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="330" viewBox="0 0 880 330" role="img" aria-label="Ejemplo de uso de mini-rag en la terminal">
+  <rect width="880" height="330" rx="10" fill="#0d1117"/>
+  <path d="M0 10a10 10 0 0 1 10-10h860a10 10 0 0 1 10 10v24H0z" fill="#161b22"/>
+  <circle cx="24" cy="17" r="6" fill="#ff5f56"/>
+  <circle cx="46" cy="17" r="6" fill="#ffbd2e"/>
+  <circle cx="68" cy="17" r="6" fill="#27c93f"/>
+  <text x="96" y="22" fill="#8b949e" font-family="Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="12">mini-rag — zsh</text>
+
+  <g font-family="Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="14">
+    <text x="24" y="66" fill="#7ee787">$</text>
+    <text x="42" y="66" fill="#e6edf3">uv run python app.py ingest</text>
+
+    <text x="24" y="94" fill="#c9d1d9">8 fragmentos indexados.</text>
+
+    <text x="24" y="130" fill="#7ee787">$</text>
+    <text x="42" y="130" fill="#e6edf3">uv run python app.py ask "¿Cuánta agua tiene la miel?"</text>
+
+    <text x="24" y="158" fill="#c9d1d9">Hola. Según el documento, la miel tiene alrededor del 18 % de agua, y la</text>
+    <text x="24" y="182" fill="#c9d1d9">tabla indica que este contenido es típico. Hasta luego.</text>
+
+    <text x="24" y="218" fill="#c9d1d9">Secciones consultadas: Composición, Cómo se produce, Por qué no se echa a perder</text>
+
+    <text x="24" y="276" fill="#7ee787">$</text>
+    <rect x="40" y="266" width="9" height="16" fill="#e6edf3"/>
+  </g>
+</svg>

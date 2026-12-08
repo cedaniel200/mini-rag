@@ -57,6 +57,8 @@ Hola. Según el documento, la miel tiene alrededor del 18 % de agua. ¡Hasta lue
 Secciones consultadas: Composición
 ```
 
+![Ejemplo de uso en la terminal](docs/demo.svg)
+
 Si no hay índice o el documento cambió desde la última ingesta, `ask` lo detecta
 y pide ejecutar `ingest` antes de responder.
 
@@ -76,6 +78,7 @@ src/mini_rag/
 ├── domain/           # modelos y puertos, sin dependencias
 ├── application/      # casos de uso: ingesta y consulta
 └── infrastructure/   # NVIDIA, numpy, lectura de archivos
+docs/                 # ejemplo visual de la CLI
 app.py                # entrada para `python app.py`
 documento.md          # documento de ejemplo
 index/                # generado por `ingest`; no se versiona
