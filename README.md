@@ -12,9 +12,12 @@ documento, lo dice.
 ## Cómo funciona
 
 1. **Trocear**: el documento se parte por secciones (`##`).
-2. **Vectorizar**: cada sección se convierte en un vector y se guarda en memoria.
+2. **Vectorizar**: cada sección se convierte en un vector y se guarda en disco.
 3. **Responder**: la pregunta se vectoriza, se buscan las secciones más parecidas
    y el modelo responde con ellas como única fuente.
+
+La ingesta se ejecuta cuando cambia el documento. Las consultas cargan el índice
+guardado y no vuelven a vectorizar.
 
 ## Requisitos
 
@@ -29,6 +32,7 @@ git clone https://github.com/cedaniel200/mini-rag.git
 cd mini-rag
 uv sync --all-extras
 cp .env.example .env      # completa NVIDIA_API_KEY
+uv run python app.py ingest
 ```
 
 `.env` no se versiona: contiene la clave. `.env.example` sí, y documenta las
@@ -37,7 +41,7 @@ variables disponibles.
 ## Uso
 
 ```bash
-uv run python app.py "¿Cuánta agua tiene la miel?"
+uv run python app.py ask "¿Cuánta agua tiene la miel?"
 ```
 
 ```text
@@ -46,15 +50,19 @@ Hola. Según el documento, la miel tiene alrededor del 18 % de agua. Gracias.
 Fuentes: Composición
 ```
 
+Si el documento cambió desde la última ingesta, `ask` lo detecta y pide
+ejecutar `ingest` antes de responder.
+
 ## Estructura
 
 ```text
 src/mini_rag/
 ├── domain/           # modelos y puertos, sin dependencias
-├── application/      # caso de uso y prompt
+├── application/      # casos de uso: ingesta y consulta
 └── infrastructure/   # NVIDIA, numpy, lectura de archivos
 app.py                # entrada para `python app.py`
 documento.md          # documento de ejemplo
+index/                # generado por `ingest`; no se versiona
 ```
 
 ## Decisiones
@@ -64,6 +72,14 @@ documento.md          # documento de ejemplo
   mejora pendiente.
 - **Puertos y adaptadores**: el caso de uso no conoce NVIDIA. Cambiar de
   proveedor es cambiar un archivo de `infrastructure`.
+- **Ingesta separada de la consulta**: `ingest` vectoriza y guarda; `ask` carga
+  el índice. Es el ciclo de un RAG en producción, y evita pagar embeddings en
+  cada pregunta.
+- **El índice es un artefacto**: `index/` no se versiona. La ingesta guarda el
+  hash del documento y es idempotente: si nada cambió, no vuelve a llamar al
+  modelo.
+- **Id derivado del contenido**: cada fragmento identifica origen, sección y
+  texto. Reingestar no duplica, y es la clave del *upsert* futuro en una base.
 - **Nemotron 3 Super sin razonamiento**: el modelo por defecto puede razonar
   antes de responder; se apaga con `MINI_RAG_ENABLE_THINKING=false` para que la
   respuesta sea directa y respete el saludo, el contenido y la despedida.
@@ -78,10 +94,16 @@ uv run pytest
 uv run ruff check .
 ```
 
-Las pruebas cubren el dominio, la recuperación, el caso de uso y el cliente con
-una sesión HTTP simulada. **La evaluación de la calidad de las respuestas del
-modelo queda pendiente**: hoy se prueba que la app funciona, no que responda
-bien.
+Las pruebas cubren el dominio, la recuperación, la ingesta, el caso de uso y el
+cliente con una sesión HTTP simulada. **La evaluación de la calidad de las
+respuestas del modelo queda pendiente**: hoy se prueba que la app funciona, no
+que responda bien.
+
+## CI
+
+- `ci.yml`: lint, formato y pruebas en cada push y PR. No usa secretos.
+- `ingest.yml`: reindexa cuando cambia el documento o el código, con la clave en
+  un secreto, y deja el índice como artefacto.
 
 ## Limitaciones
 
