@@ -54,7 +54,7 @@ uv run python app.py ask "How much water does honey contain?"
 ```text
 Hello. According to the document, honey contains around 18 % water. Goodbye.
 
-Sources: Composición
+Sections consulted: Composición
 ```
 
 If there is no index or the document changed since the last ingestion, `ask`

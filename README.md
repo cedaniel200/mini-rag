@@ -54,7 +54,7 @@ uv run python app.py ask "¿Cuánta agua tiene la miel?"
 ```text
 Hola. Según el documento, la miel tiene alrededor del 18 % de agua. ¡Hasta luego!
 
-Fuentes: Composición
+Secciones consultadas: Composición
 ```
 
 Si no hay índice o el documento cambió desde la última ingesta, `ask` lo detecta
