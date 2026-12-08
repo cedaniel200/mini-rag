@@ -64,6 +64,11 @@ documento.md          # sample document
   pending improvement.
 - **Ports and adapters**: the use case does not know about NVIDIA. Switching
   providers means changing one file in `infrastructure`.
+- **Nemotron 3 Super without reasoning**: the default model can reason before
+  answering; it is disabled with `MINI_RAG_ENABLE_THINKING=false` so the reply
+  is direct and keeps the greeting, the answer and the goodbye separate.
+- **512-token embeddings**: the embedding model truncates long inputs; document
+  sections must fit in that limit.
 - **One question per run**: there is no conversation and no memory between
   questions.
 

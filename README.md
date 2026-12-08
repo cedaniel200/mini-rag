@@ -64,6 +64,11 @@ documento.md          # documento de ejemplo
   mejora pendiente.
 - **Puertos y adaptadores**: el caso de uso no conoce NVIDIA. Cambiar de
   proveedor es cambiar un archivo de `infrastructure`.
+- **Nemotron 3 Super sin razonamiento**: el modelo por defecto puede razonar
+  antes de responder; se apaga con `MINI_RAG_ENABLE_THINKING=false` para que la
+  respuesta sea directa y respete el saludo, el contenido y la despedida.
+- **Embeddings de 512 tokens**: el modelo de embeddings trunca las entradas
+  largas; las secciones del documento deben caber en ese límite.
 - **Una pregunta por ejecución**: no hay conversación ni memoria entre preguntas.
 
 ## Pruebas
