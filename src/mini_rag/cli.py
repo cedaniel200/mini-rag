@@ -8,6 +8,8 @@ from __future__ import annotations
 import argparse
 import sys
 
+from dotenv import load_dotenv
+
 from mini_rag.domain.errors import StaleIndexError
 from mini_rag.infrastructure.settings import Settings
 from mini_rag.infrastructure.wiring import build_ask, build_freshness_check, build_ingest
@@ -24,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     ask.add_argument("question", nargs="+", help="la pregunta")
 
     args = parser.parse_args(argv)
+    load_dotenv()
 
     try:
         settings = Settings.from_env()
@@ -34,7 +37,10 @@ def main(argv: list[str] | None = None) -> int:
 
         build_freshness_check(settings)()
         answer = build_ask(settings)(" ".join(args.question))
-    except (ValueError, OSError, StaleIndexError) as error:
+    except StaleIndexError as error:
+        print(f"Error: {error}. Ejecuta `mini-rag ingest`.", file=sys.stderr)
+        return 1
+    except (ValueError, OSError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 

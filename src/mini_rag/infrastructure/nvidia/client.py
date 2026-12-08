@@ -11,6 +11,8 @@ from collections.abc import Sequence
 
 import requests
 
+from mini_rag.infrastructure.nvidia.config import NvidiaConfig
+
 BASE_URL = "https://integrate.api.nvidia.com/v1"
 
 
@@ -40,6 +42,18 @@ class NvidiaClient:
         self._temperature = temperature
         self._top_p = top_p
         self._enable_thinking = enable_thinking
+
+    @classmethod
+    def from_config(cls, config: NvidiaConfig) -> NvidiaClient:
+        """Construye el cliente a partir de su configuración."""
+        return cls(
+            api_key=config.api_key,
+            chat_model=config.chat_model,
+            embedding_model=config.embedding_model,
+            temperature=config.temperature,
+            top_p=config.top_p,
+            enable_thinking=config.enable_thinking,
+        )
 
     def embed(self, texts: Sequence[str], input_type: str = "query") -> list[list[float]]:
         """Devuelve un vector por texto. Usa ``passage`` al indexar fragmentos."""
