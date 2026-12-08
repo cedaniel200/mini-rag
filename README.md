@@ -79,6 +79,7 @@ src/mini_rag/
 ├── application/      # casos de uso: ingesta y consulta
 └── infrastructure/   # NVIDIA, numpy, lectura de archivos
 docs/                 # ejemplo visual de la CLI
+scripts/              # prepara la rama de práctica
 app.py                # entrada para `python app.py`
 documento.md          # documento de ejemplo
 index/                # generado por `ingest`; no se versiona
@@ -119,6 +120,21 @@ Las pruebas cubren el dominio, la recuperación, la ingesta, el caso de uso y el
 cliente con una sesión HTTP simulada. **La evaluación de la calidad de las
 respuestas del modelo queda pendiente**: hoy se prueba que la app funciona, no
 que responda bien.
+
+## Práctica
+
+Si quieres escribir las pruebas de evaluación (evals) desde cero, con un clon o un fork:
+
+```bash
+uv run python scripts/prepare_practice.py --push
+```
+
+Crea la rama `practice` desde el estado actual y quita `evals/`; el workflow de
+evaluación queda como `eval.yml.example`. Hoy la rama es una copia de `main`;
+cuando `main` tenga evaluaciones, nace sin ellas.
+
+Si descargaste el ZIP, ejecuta el script sin `--push`: no hay repositorio git,
+así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
 
 ## CI
 
