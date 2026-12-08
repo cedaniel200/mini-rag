@@ -12,6 +12,7 @@ DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b"
 DEFAULT_EMBEDDING_MODEL = "nvidia/nv-embedqa-e5-v5"
 DEFAULT_TEMPERATURE = 1.0
 DEFAULT_TOP_P = 0.95
+DEFAULT_ENABLE_THINKING = False
 DEFAULT_DOCUMENT = "documento.md"
 DEFAULT_TOP_K = 3
 
@@ -45,7 +46,9 @@ class Settings:
             top_k=int(os.getenv("MINI_RAG_TOP_K", str(DEFAULT_TOP_K))),
             temperature=float(os.getenv("MINI_RAG_TEMPERATURE", str(DEFAULT_TEMPERATURE))),
             top_p=float(os.getenv("MINI_RAG_TOP_P", str(DEFAULT_TOP_P))),
-            enable_thinking=_as_bool(os.getenv("MINI_RAG_ENABLE_THINKING", "false")),
+            enable_thinking=_as_bool(
+                os.getenv("MINI_RAG_ENABLE_THINKING", str(DEFAULT_ENABLE_THINKING))
+            ),
         )
 
 
