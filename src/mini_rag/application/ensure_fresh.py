@@ -15,4 +15,4 @@ class EnsureIndexFresh:
 
     def __call__(self) -> None:
         if self._manifest.digest() != self._source.digest():
-            raise StaleIndexError("el documento cambió; ejecuta `mini-rag ingest`")
+            raise StaleIndexError("el índice no corresponde al documento actual")
