@@ -22,6 +22,4 @@ class JsonManifest:
 
     def save(self, digest: str) -> None:
         self._file.parent.mkdir(parents=True, exist_ok=True)
-        self._file.write_text(
-            json.dumps({"digest": digest}, indent=2), encoding="utf-8"
-        )
+        self._file.write_text(json.dumps({"digest": digest}, indent=2), encoding="utf-8")

@@ -78,9 +78,7 @@ class NumpyIndex:
             return
         self._path.mkdir(parents=True, exist_ok=True)
         np.save(self._path / _MATRIX_FILE, self._matrix)
-        rows = [
-            {"source": c.source, "section": c.section, "text": c.text} for c in self._chunks
-        ]
+        rows = [{"source": c.source, "section": c.section, "text": c.text} for c in self._chunks]
         (self._path / _CHUNKS_FILE).write_text(
             json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
         )
