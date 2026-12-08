@@ -1,7 +1,7 @@
-"""Core data structures.
+"""Estructuras de datos del núcleo.
 
-They are plain data: no network, no storage, no framework.
-Keeping them here means the rest of the app can be tested without I/O.
+Son datos planos: sin red, sin almacenamiento, sin framework.
+Mantenerlos aquí permite probar el resto de la app sin E/S.
 """
 
 from __future__ import annotations
@@ -11,21 +11,21 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class Chunk:
-    """A section of the source document, ready to be embedded."""
+    """Un fragmento del documento, listo para vectorizar."""
 
     section: str
     text: str
 
     def __post_init__(self) -> None:
         if not self.section.strip():
-            raise ValueError("section cannot be empty")
+            raise ValueError("la sección no puede estar vacía")
         if not self.text.strip():
-            raise ValueError("text cannot be empty")
+            raise ValueError("el texto no puede estar vacío")
 
 
 @dataclass(frozen=True, slots=True)
 class RetrievedChunk:
-    """A chunk returned by the index, with its similarity score."""
+    """Un fragmento devuelto por el índice, con su puntuación."""
 
     chunk: Chunk
     score: float
@@ -33,11 +33,11 @@ class RetrievedChunk:
 
 @dataclass(frozen=True, slots=True)
 class Answer:
-    """The final answer and the sections it was built from."""
+    """La respuesta final y las secciones de las que se construyó."""
 
     text: str
     sources: tuple[str, ...]
 
     def __post_init__(self) -> None:
         if not self.text.strip():
-            raise ValueError("text cannot be empty")
+            raise ValueError("el texto no puede estar vacío")

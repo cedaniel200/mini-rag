@@ -1,8 +1,8 @@
-"""Ports the application depends on.
+"""Puertos de los que depende la aplicación.
 
-Each port is a small contract. The adapters (NVIDIA, in-memory index, file
-loader) live in ``infrastructure`` and can be replaced without touching the
-use case.
+Cada puerto es un contrato pequeño. Los adaptadores (NVIDIA, índice en
+memoria, lectura de archivos) viven en ``infrastructure`` y se pueden cambiar
+sin tocar el caso de uso.
 """
 
 from __future__ import annotations
@@ -14,36 +14,36 @@ from mini_rag.domain.models import Chunk, RetrievedChunk
 
 
 class DocumentSource(Protocol):
-    """Loads the chunks of the source document."""
+    """Carga los fragmentos del documento fuente."""
 
     def load(self) -> Sequence[Chunk]:
-        """Return the document split into chunks."""
+        """Devuelve el documento dividido en fragmentos."""
         ...
 
 
 class Embedder(Protocol):
-    """Turns texts into vectors."""
+    """Convierte textos en vectores."""
 
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
-        """Return one vector per input text."""
+        """Devuelve un vector por cada texto de entrada."""
         ...
 
 
 class ChunkIndex(Protocol):
-    """Stores vectors and returns the closest chunks."""
+    """Guarda los vectores y devuelve los fragmentos más cercanos."""
 
     def add(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
-        """Index the chunks with their vectors."""
+        """Indexa los fragmentos con sus vectores."""
         ...
 
     def search(self, vector: Sequence[float], limit: int) -> list[RetrievedChunk]:
-        """Return at most ``limit`` chunks, best match first."""
+        """Devuelve como máximo ``limit`` fragmentos, el mejor primero."""
         ...
 
 
 class LanguageModel(Protocol):
-    """Generates the final answer from a prompt."""
+    """Genera la respuesta final a partir de un prompt."""
 
     def complete(self, prompt: str) -> str:
-        """Return the model output for the given prompt."""
+        """Devuelve la salida del modelo para el prompt dado."""
         ...

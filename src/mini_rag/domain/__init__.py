@@ -1,4 +1,4 @@
-"""Domain layer: the data and rules of the RAG, with no external dependencies."""
+"""Capa de dominio: los datos y las reglas del RAG, sin dependencias externas."""
 
 from mini_rag.domain.models import Answer, Chunk, RetrievedChunk
 
