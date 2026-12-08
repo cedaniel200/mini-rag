@@ -60,6 +60,15 @@ Sources: Composición
 If there is no index or the document changed since the last ingestion, `ask`
 detects it and asks for `ingest` before answering.
 
+## Changing the document
+
+1. Replace `documento.md` with the new one, using `##` sections.
+2. If the name changes, update `MINI_RAG_DOCUMENT` in `.env`.
+3. Run `uv run python app.py ingest`.
+
+`ask` fails until ingestion runs: the stored index belongs to the previous
+document.
+
 ## Layout
 
 ```text
@@ -120,6 +129,7 @@ answering well.
 ## Limitations
 
 - A single document.
+- Without `##` sections, the whole document is indexed as a single chunk.
 - No conversation: every question is independent.
 - The prompt is in Spanish and assumes a Spanish document.
 

@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths:
+      # si el documento cambia de nombre, actualiza esta ruta
       - documento.md
       - src/mini_rag/**
       - pyproject.toml

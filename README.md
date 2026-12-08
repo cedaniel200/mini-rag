@@ -60,6 +60,15 @@ Fuentes: Composición
 Si no hay índice o el documento cambió desde la última ingesta, `ask` lo detecta
 y pide ejecutar `ingest` antes de responder.
 
+## Cambiar el documento
+
+1. Reemplaza `documento.md` por el nuevo, con secciones `##`.
+2. Si cambia el nombre, ajusta `MINI_RAG_DOCUMENT` en `.env`.
+3. Ejecuta `uv run python app.py ingest`.
+
+`ask` falla hasta que ejecutes la ingesta: el índice guardado corresponde al
+documento anterior.
+
 ## Estructura
 
 ```text
@@ -118,6 +127,7 @@ que responda bien.
 ## Limitaciones
 
 - Un solo documento.
+- Sin secciones `##`, el documento entero se indexa como un solo fragmento.
 - Sin conversación: cada pregunta es independiente.
 - El prompt está en español y asume un documento en español.
 
