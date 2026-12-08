@@ -57,6 +57,8 @@ Hola. Según el documento, la miel tiene alrededor del 18 % de agua. ¡Hasta lue
 Secciones consultadas: Composición
 ```
 
+![Ejemplo de uso en la terminal](docs/demo.svg)
+
 Si no hay índice o el documento cambió desde la última ingesta, `ask` lo detecta
 y pide ejecutar `ingest` antes de responder.
 

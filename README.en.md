@@ -57,6 +57,8 @@ Hello. According to the document, honey contains around 18 % water. Goodbye.
 Sections consulted: Composición
 ```
 
+![Terminal example](docs/demo.svg)
+
 If there is no index or the document changed since the last ingestion, `ask`
 detects it and asks for `ingest` before answering.
 
