@@ -1,0 +1,40 @@
+name: Ingest
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - documento.md
+      - src/mini_rag/**
+      - pyproject.toml
+      - uv.lock
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+
+      - uses: actions/cache@v4
+        with:
+          path: index/
+          key: rag-index-${{ hashFiles('documento.md', 'src/mini_rag/**', 'uv.lock') }}
+
+      - run: uv sync --all-extras
+
+      - name: Indexar el documento
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: uv run python app.py ingest
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rag-index
+          path: index/
+          retention-days: 7
