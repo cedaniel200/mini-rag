@@ -123,7 +123,7 @@ que responda bien.
 
 ## Práctica
 
-Si quieres escribir las pruebas de evaluación desde cero, con un clon o un fork:
+Si quieres escribir las pruebas de evaluación (evals) desde cero, con un clon o un fork:
 
 ```bash
 uv run python scripts/prepare_practice.py --push

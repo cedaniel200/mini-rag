@@ -125,7 +125,7 @@ answering well.
 
 ## Practice
 
-If you want to write the evaluation tests from scratch, with a clone or a fork:
+If you want to write the evaluation tests (evals) from scratch, with a clone or a fork:
 
 ```bash
 uv run python scripts/prepare_practice.py --push
