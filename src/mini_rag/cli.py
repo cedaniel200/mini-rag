@@ -1,4 +1,4 @@
-"""Command line entry point: one question in, one answer out."""
+"""Punto de entrada por línea de comandos: una pregunta entra, una respuesta sale."""
 
 from __future__ import annotations
 

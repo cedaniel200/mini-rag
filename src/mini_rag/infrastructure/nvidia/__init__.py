@@ -1,1 +1,1 @@
-"""NVIDIA adapters: embeddings and chat completions."""
+"""Adaptadores de NVIDIA: embeddings y respuestas."""

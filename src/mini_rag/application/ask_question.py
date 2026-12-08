@@ -1,4 +1,4 @@
-"""Use case: answer a question with the document as the only source."""
+"""Caso de uso: responder una pregunta usando el documento como única fuente."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from mini_rag.domain.ports import ChunkIndex, Embedder, LanguageModel
 
 
 class AskQuestion:
-    """Retrieve the closest chunks and ask the model to answer with them."""
+    """Recupera los fragmentos más cercanos y pide al modelo que responda con ellos."""
 
     def __init__(
         self,
@@ -18,7 +18,7 @@ class AskQuestion:
         top_k: int = 3,
     ) -> None:
         if top_k < 1:
-            raise ValueError("top_k must be at least 1")
+            raise ValueError("top_k debe ser al menos 1")
         self._index = index
         self._embedder = embedder
         self._model = model
@@ -26,7 +26,7 @@ class AskQuestion:
 
     def __call__(self, question: str) -> Answer:
         if not question.strip():
-            raise ValueError("question cannot be empty")
+            raise ValueError("la pregunta no puede estar vacía")
 
         vector = self._embedder.embed([question])[0]
         retrieved = self._index.search(vector, limit=self._top_k)

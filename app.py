@@ -1,4 +1,4 @@
-"""Run the app with ``python app.py "tu pregunta"``."""
+"""Ejecuta la app con ``python app.py "tu pregunta"``."""
 
 from mini_rag.cli import main
 

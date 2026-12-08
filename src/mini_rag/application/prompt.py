@@ -1,7 +1,7 @@
-"""Prompt sent to the model.
+"""Prompt que se envía al modelo.
 
-Four rules, no more: each one is easy to verify and the model has little room
-to improvise.
+Cuatro reglas, ni una más: cada una es fácil de verificar y el modelo tiene poco
+margen para improvisar.
 """
 
 from __future__ import annotations
@@ -21,6 +21,6 @@ NO_ANSWER = "No aparece en el documento."
 
 
 def build_prompt(question: str, chunks: Sequence[Chunk]) -> str:
-    """Join the instructions, the retrieved sections and the question."""
+    """Une las instrucciones, las secciones recuperadas y la pregunta."""
     context = "\n\n".join(f"## {chunk.section}\n{chunk.text}" for chunk in chunks)
     return f"{INSTRUCTIONS}\n\nDocumento:\n{context}\n\nPregunta: {question}"

@@ -1,4 +1,4 @@
-"""Configuration read from the environment."""
+"""Configuración leída del entorno."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ DEFAULT_TOP_K = 3
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    """Values the app needs to start."""
+    """Valores que la app necesita para arrancar."""
 
     api_key: str
     chat_model: str
@@ -29,7 +29,9 @@ class Settings:
         load_dotenv()
         api_key = os.getenv("NVIDIA_API_KEY", "").strip()
         if not api_key:
-            raise ValueError("NVIDIA_API_KEY is not set. Copy .env.example to .env and fill it in.")
+            raise ValueError(
+                "NVIDIA_API_KEY no está definida. Copia .env.example a .env y completa el valor."
+            )
         return cls(
             api_key=api_key,
             chat_model=os.getenv("MINI_RAG_MODEL", DEFAULT_MODEL),

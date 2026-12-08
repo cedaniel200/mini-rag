@@ -1,4 +1,4 @@
-"""Composition root: build the app from the settings."""
+"""Punto de composición: construye la app a partir de la configuración."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ from mini_rag.infrastructure.settings import Settings
 
 
 def build_app(settings: Settings) -> AskQuestion:
-    """Load the document, index it and return the use case."""
+    """Carga el documento, lo indexa y devuelve el caso de uso."""
     source = MarkdownFileSource(settings.document_path)
     chunks = source.load()
     if not chunks:
-        raise ValueError(f"the document has no content: {settings.document_path}")
+        raise ValueError(f"el documento no tiene contenido: {settings.document_path}")
 
     client = NvidiaClient(
         api_key=settings.api_key,

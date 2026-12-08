@@ -1,1 +1,1 @@
-"""Application layer: the use cases of the RAG."""
+"""Capa de aplicación: los casos de uso del RAG."""

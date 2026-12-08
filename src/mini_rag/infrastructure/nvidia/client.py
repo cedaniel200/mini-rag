@@ -1,7 +1,8 @@
-"""Client for the NVIDIA API.
+"""Cliente de la API de NVIDIA.
 
-The endpoint is OpenAI-compatible, so the same client covers both ports:
-``Embedder`` for the retrieval step and ``LanguageModel`` for the answer.
+El endpoint es compatible con el de OpenAI, así que el mismo cliente cubre los
+dos puertos: ``Embedder`` para la recuperación y ``LanguageModel`` para la
+respuesta.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ BASE_URL = "https://integrate.api.nvidia.com/v1"
 
 
 class NvidiaClient:
-    """Small wrapper around the two endpoints this app needs."""
+    """Envoltorio pequeño sobre los dos endpoints que necesita la app."""
 
     def __init__(
         self,
@@ -26,7 +27,7 @@ class NvidiaClient:
         timeout: float = 60.0,
     ) -> None:
         if not api_key.strip():
-            raise ValueError("api_key cannot be empty")
+            raise ValueError("la clave de API no puede estar vacía")
         self._api_key = api_key
         self._chat_model = chat_model
         self._embedding_model = embedding_model
@@ -35,7 +36,7 @@ class NvidiaClient:
         self._timeout = timeout
 
     def embed(self, texts: Sequence[str], input_type: str = "query") -> list[list[float]]:
-        """Return one vector per text. Use ``passage`` when indexing chunks."""
+        """Devuelve un vector por texto. Usa ``passage`` al indexar fragmentos."""
         payload = {
             "model": self._embedding_model,
             "input": list(texts),
@@ -45,7 +46,7 @@ class NvidiaClient:
         return [item["embedding"] for item in data["data"]]
 
     def complete(self, prompt: str) -> str:
-        """Return the assistant message for the prompt."""
+        """Devuelve el mensaje del asistente para el prompt."""
         payload = {
             "model": self._chat_model,
             "messages": [{"role": "user", "content": prompt}],
