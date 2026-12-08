@@ -130,6 +130,8 @@ answering well.
 - A single document.
 - Without `##` sections, the whole document is indexed as a single chunk.
 - No conversation: every question is independent.
+- Model identifiers expire: a 410 with "end of life" means choosing another
+  one from the account catalog.
 - The prompt is in Spanish and assumes a Spanish document.
 
 ## License

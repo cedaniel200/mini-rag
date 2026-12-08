@@ -128,6 +128,8 @@ que responda bien.
 - Un solo documento.
 - Sin secciones `##`, el documento entero se indexa como un solo fragmento.
 - Sin conversación: cada pregunta es independiente.
+- Los identificadores de modelo caducan: un 410 con «end of life» significa
+  elegir otro en el catálogo de la cuenta.
 - El prompt está en español y asume un documento en español.
 
 ## Licencia
