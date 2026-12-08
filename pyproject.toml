@@ -1,7 +1,7 @@
 [project]
 name = "mini-rag"
 version = "0.1.0"
-description = "A small, readable retrieval-augmented generation app over a single document."
+description = "Un RAG pequeño y legible sobre un solo documento."
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
