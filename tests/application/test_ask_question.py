@@ -53,6 +53,7 @@ def test_includes_the_answer_rules_in_the_prompt():
     app("pregunta")
 
     assert "No aparece en el documento." in model.prompts[0]
+    assert "dos o tres frases" in model.prompts[0]
 
 
 def test_without_chunks_answers_without_calling_the_model():

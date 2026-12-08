@@ -16,7 +16,8 @@ def test_reads_the_defaults(monkeypatch):
 
     config = NvidiaConfig.from_env()
 
-    assert config.chat_model == "nvidia/nemotron-3-super-120b-a12b"
+    assert config.chat_model == "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    assert config.embedding_model == "nvidia/nemotron-3.5-embed-8b"
     assert config.enable_thinking is False
     assert config.temperature == 1.0
     assert config.top_p == 0.95

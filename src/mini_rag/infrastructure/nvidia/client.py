@@ -61,6 +61,9 @@ class NvidiaClient:
             "model": self._embedding_model,
             "input": list(texts),
             "input_type": input_type,
+            "modality": "text",
+            "encoding_format": "float",
+            "truncate": "END",
         }
         data = self._post("/embeddings", payload)
         return [item["embedding"] for item in data["data"]]
@@ -72,6 +75,7 @@ class NvidiaClient:
             "messages": [{"role": "user", "content": prompt}],
             "temperature": self._temperature,
             "top_p": self._top_p,
+            "max_tokens": 512,
             "chat_template_kwargs": {"enable_thinking": self._enable_thinking},
         }
         data = self._post("/chat/completions", payload)
@@ -84,5 +88,8 @@ class NvidiaClient:
             headers={"Authorization": f"Bearer {self._api_key}"},
             timeout=self._timeout,
         )
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as error:
+            raise requests.HTTPError(f"{error} — {response.text}", response=response) from error
         return response.json()

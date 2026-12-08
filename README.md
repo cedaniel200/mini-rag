@@ -54,7 +54,7 @@ uv run python app.py ask "¿Cuánta agua tiene la miel?"
 ```text
 Hola. Según el documento, la miel tiene alrededor del 18 % de agua. ¡Hasta luego!
 
-Fuentes: Composición
+Secciones consultadas: Composición
 ```
 
 Si no hay índice o el documento cambió desde la última ingesta, `ask` lo detecta
@@ -96,12 +96,12 @@ index/                # generado por `ingest`; no se versiona
 - **El índice está atado al documento y al modelo**: cambiar el modelo de
   embeddings deja vectores de espacios distintos. Hay que reingestar, y el
   índice no lo detecta solo.
+- **Modelo de chat sin razonamiento**: Nemotron 3.5 Super puede razonar antes
+  de responder; se apaga con `MINI_RAG_ENABLE_THINKING=false` para que la
+  respuesta sea directa y respete el saludo, el contenido y la despedida.
 - **Id derivado del contenido**: cada fragmento identifica origen, sección y
   texto. Reingestar no duplica, y es la clave del *upsert* futuro en una base.
-- **Nemotron 3 Super sin razonamiento**: el modelo por defecto puede razonar
-  antes de responder; se apaga con `MINI_RAG_ENABLE_THINKING=false` para que la
-  respuesta sea directa y respete el saludo, el contenido y la despedida.
-- **Embeddings de 512 tokens**: el modelo de embeddings trunca las entradas
+- **Embeddings de 32 768 tokens**: el modelo de embeddings trunca las entradas
   largas; las secciones del documento deben caber en ese límite.
 - **Una pregunta por ejecución**: no hay conversación ni memoria entre preguntas.
 
@@ -128,6 +128,8 @@ que responda bien.
 - Un solo documento.
 - Sin secciones `##`, el documento entero se indexa como un solo fragmento.
 - Sin conversación: cada pregunta es independiente.
+- Los identificadores de modelo caducan: un 410 con «end of life» significa
+  elegir otro en el catálogo de la cuenta.
 - El prompt está en español y asume un documento en español.
 
 ## Licencia

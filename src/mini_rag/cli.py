@@ -6,6 +6,7 @@ Dos comandos: ``ingest`` indexa el documento y ``ask`` responde una pregunta.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 
 from dotenv import load_dotenv
@@ -13,6 +14,10 @@ from dotenv import load_dotenv
 from mini_rag.domain.errors import StaleIndexError
 from mini_rag.infrastructure.settings import Settings
 from mini_rag.infrastructure.wiring import build_ask, build_freshness_check, build_ingest
+
+_BOLD = re.compile(r"\*\*(.+?)\*\*")
+_CODE = re.compile(r"`([^`]+)`")
+_HEADING = re.compile(r"^#{1,6}\s+", re.MULTILINE)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,10 +49,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
-    print(answer.text)
+    print(strip_markdown(answer.text))
     if answer.sources:
-        print(f"\nFuentes: {', '.join(answer.sources)}")
+        print(f"\nSecciones consultadas: {', '.join(answer.sources)}")
     return 0
+
+
+def strip_markdown(text: str) -> str:
+    """Quita el formato que un LLM añade y una terminal no renderiza."""
+    text = _HEADING.sub("", text)
+    text = _BOLD.sub(r"\1", text)
+    text = _CODE.sub(r"\1", text)
+    return text
 
 
 def _ingest_message(count: int) -> str:

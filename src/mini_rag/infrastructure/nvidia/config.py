@@ -5,8 +5,8 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b"
-DEFAULT_EMBEDDING_MODEL = "nvidia/nv-embedqa-e5-v5"
+DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+DEFAULT_EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-8b"
 DEFAULT_TEMPERATURE = 1.0
 DEFAULT_TOP_P = 0.95
 DEFAULT_ENABLE_THINKING = False
