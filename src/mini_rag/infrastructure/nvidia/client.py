@@ -29,6 +29,7 @@ class NvidiaClient:
         timeout: float = 60.0,
         temperature: float = 1.0,
         top_p: float = 0.95,
+        enable_thinking: bool = False,
     ) -> None:
         if not api_key.strip():
             raise ValueError("la clave de API no puede estar vacía")
@@ -40,6 +41,7 @@ class NvidiaClient:
         self._timeout = timeout
         self._temperature = temperature
         self._top_p = top_p
+        self._enable_thinking = enable_thinking
 
     @classmethod
     def from_config(cls, config: NvidiaConfig) -> NvidiaClient:
@@ -50,6 +52,7 @@ class NvidiaClient:
             embedding_model=config.embedding_model,
             temperature=config.temperature,
             top_p=config.top_p,
+            enable_thinking=config.enable_thinking,
         )
 
     def embed(self, texts: Sequence[str], input_type: str = "query") -> list[list[float]]:
@@ -73,6 +76,7 @@ class NvidiaClient:
             "temperature": self._temperature,
             "top_p": self._top_p,
             "max_tokens": 512,
+            "chat_template_kwargs": {"enable_thinking": self._enable_thinking},
         }
         data = self._post("/chat/completions", payload)
         return data["choices"][0]["message"]["content"].strip()

@@ -96,9 +96,12 @@ index/                # generado por `ingest`; no se versiona
 - **El índice está atado al documento y al modelo**: cambiar el modelo de
   embeddings deja vectores de espacios distintos. Hay que reingestar, y el
   índice no lo detecta solo.
+- **Modelo de chat sin razonamiento**: Nemotron 3.5 Super puede razonar antes
+  de responder; se apaga con `MINI_RAG_ENABLE_THINKING=false` para que la
+  respuesta sea directa y respete el saludo, el contenido y la despedida.
 - **Id derivado del contenido**: cada fragmento identifica origen, sección y
   texto. Reingestar no duplica, y es la clave del *upsert* futuro en una base.
-- **Embeddings de 10 240 tokens**: el modelo de embeddings trunca las entradas
+- **Embeddings de 32 768 tokens**: el modelo de embeddings trunca las entradas
   largas; las secciones del documento deben caber en ese límite.
 - **Una pregunta por ejecución**: no hay conversación ni memoria entre preguntas.
 

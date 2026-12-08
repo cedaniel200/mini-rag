@@ -5,10 +5,11 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-DEFAULT_MODEL = "meta/llama-3.3-70b-instruct"
-DEFAULT_EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b"
+DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+DEFAULT_EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-8b"
 DEFAULT_TEMPERATURE = 1.0
 DEFAULT_TOP_P = 0.95
+DEFAULT_ENABLE_THINKING = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +21,7 @@ class NvidiaConfig:
     embedding_model: str
     temperature: float
     top_p: float
+    enable_thinking: bool
 
     @classmethod
     def from_env(cls) -> NvidiaConfig:
@@ -34,4 +36,11 @@ class NvidiaConfig:
             embedding_model=os.getenv("MINI_RAG_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
             temperature=float(os.getenv("MINI_RAG_TEMPERATURE", str(DEFAULT_TEMPERATURE))),
             top_p=float(os.getenv("MINI_RAG_TOP_P", str(DEFAULT_TOP_P))),
+            enable_thinking=_as_bool(
+                os.getenv("MINI_RAG_ENABLE_THINKING", str(DEFAULT_ENABLE_THINKING))
+            ),
         )
+
+
+def _as_bool(value: str) -> bool:
+    return value.strip().lower() in {"1", "true", "yes", "on"}
