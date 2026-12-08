@@ -15,11 +15,11 @@ from mini_rag.domain.models import Chunk
 _HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.MULTILINE)
 
 
-def split_markdown(text: str) -> list[Chunk]:
+def split_markdown(text: str, source: str) -> list[Chunk]:
     """Devuelve un fragmento por sección, ignorando lo anterior al primero."""
     matches = list(_HEADING.finditer(text))
     if not matches:
-        return _single_chunk(text)
+        return _single_chunk(text, source)
 
     chunks: list[Chunk] = []
     for position, match in enumerate(matches):
@@ -27,12 +27,12 @@ def split_markdown(text: str) -> list[Chunk]:
         end = matches[position + 1].start() if position + 1 < len(matches) else len(text)
         body = text[start:end].strip()
         if body:
-            chunks.append(Chunk(section=match.group(1).strip(), text=body))
+            chunks.append(Chunk(source=source, section=match.group(1).strip(), text=body))
     return chunks
 
 
-def _single_chunk(text: str) -> list[Chunk]:
+def _single_chunk(text: str, source: str) -> list[Chunk]:
     body = text.strip()
     if not body:
         return []
-    return [Chunk(section="Documento", text=body)]
+    return [Chunk(source=source, section="Documento", text=body)]

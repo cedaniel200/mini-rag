@@ -14,17 +14,21 @@ from mini_rag.domain.models import Chunk, RetrievedChunk
 
 
 class DocumentSource(Protocol):
-    """Carga los fragmentos del documento fuente."""
+    """Carga el documento y conoce su versión."""
 
     def load(self) -> Sequence[Chunk]:
         """Devuelve el documento dividido en fragmentos."""
+        ...
+
+    def digest(self) -> str:
+        """Devuelve un hash estable del contenido actual del documento."""
         ...
 
 
 class Embedder(Protocol):
     """Convierte textos en vectores."""
 
-    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+    def embed(self, texts: Sequence[str], input_type: str = "query") -> list[list[float]]:
         """Devuelve un vector por cada texto de entrada."""
         ...
 
@@ -32,12 +36,24 @@ class Embedder(Protocol):
 class ChunkIndex(Protocol):
     """Guarda los vectores y devuelve los fragmentos más cercanos."""
 
-    def add(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
-        """Indexa los fragmentos con sus vectores."""
+    def replace(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
+        """Reemplaza el contenido del índice con estos fragmentos."""
         ...
 
     def search(self, vector: Sequence[float], limit: int) -> list[RetrievedChunk]:
         """Devuelve como máximo ``limit`` fragmentos, el mejor primero."""
+        ...
+
+
+class IndexManifest(Protocol):
+    """Recuerda qué versión del documento está indexada."""
+
+    def digest(self) -> str | None:
+        """Devuelve el hash indexado, o ``None`` si todavía no hay índice."""
+        ...
+
+    def save(self, digest: str) -> None:
+        """Guarda el hash del documento recién indexado."""
         ...
 
 

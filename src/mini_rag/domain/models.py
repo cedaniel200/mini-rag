@@ -6,21 +6,34 @@ Mantenerlos aquí permite probar el resto de la app sin E/S.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import hashlib
+from dataclasses import dataclass, field
+
+_EMPTY = "no puede estar vacío"
 
 
 @dataclass(frozen=True, slots=True)
 class Chunk:
-    """Un fragmento del documento, listo para vectorizar."""
+    """Un fragmento de un documento, listo para vectorizar.
 
+    El ``id`` se deriva del contenido: el mismo texto, en la misma sección del
+    mismo documento, produce siempre el mismo identificador. Eso hace que
+    reindexar sea idempotente y que dos documentos distintos no colisionen.
+    """
+
+    source: str
     section: str
     text: str
+    id: str = field(init=False)
 
     def __post_init__(self) -> None:
+        if not self.source.strip():
+            raise ValueError(f"el origen {_EMPTY}")
         if not self.section.strip():
-            raise ValueError("la sección no puede estar vacía")
+            raise ValueError(f"la sección {_EMPTY}")
         if not self.text.strip():
-            raise ValueError("el texto no puede estar vacío")
+            raise ValueError(f"el texto {_EMPTY}")
+        object.__setattr__(self, "id", _chunk_id(self.source, self.section, self.text))
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,4 +53,9 @@ class Answer:
 
     def __post_init__(self) -> None:
         if not self.text.strip():
-            raise ValueError("el texto no puede estar vacío")
+            raise ValueError(f"el texto {_EMPTY}")
+
+
+def _chunk_id(source: str, section: str, text: str) -> str:
+    raw = f"{source}\n{section}\n{text}".encode()
+    return hashlib.sha256(raw).hexdigest()[:16]
