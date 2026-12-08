@@ -1,1 +1,1 @@
-"""Vector index adapters."""
+"""Adaptadores de índice vectorial."""

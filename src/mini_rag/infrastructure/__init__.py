@@ -1,1 +1,1 @@
-"""Adapters: the pieces that talk to the outside world (files, HTTP, numpy)."""
+"""Adaptadores: las piezas que hablan con el exterior (archivos, HTTP, numpy)."""

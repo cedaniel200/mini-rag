@@ -1,4 +1,4 @@
-"""Read a Markdown file from disk and turn it into chunks."""
+"""Lee un archivo Markdown del disco y lo convierte en fragmentos."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from mini_rag.infrastructure.document.markdown_parser import split_markdown
 
 
 class MarkdownFileSource:
-    """``DocumentSource`` that reads a local Markdown file."""
+    """``DocumentSource`` que lee un archivo Markdown local."""
 
     def __init__(self, path: Path) -> None:
         self._path = path

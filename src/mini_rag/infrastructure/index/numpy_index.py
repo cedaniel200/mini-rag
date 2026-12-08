@@ -1,8 +1,8 @@
-"""In-memory vector index built on numpy.
+"""Índice vectorial en memoria construido sobre numpy.
 
-The document is small, so a matrix multiplication is enough and the whole
-ranking stays visible in a few lines. A dedicated vector database would add
-an operational dependency without changing what the app does.
+El documento es pequeño, así que una multiplicación de matrices basta y todo
+el ranking cabe en unas pocas líneas. Una base de datos vectorial añadiría una
+dependencia operativa sin cambiar lo que hace la app.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from mini_rag.domain.models import Chunk, RetrievedChunk
 
 
 class NumpyIndex:
-    """``ChunkIndex`` that ranks chunks by cosine similarity."""
+    """``ChunkIndex`` que ordena los fragmentos por similitud de coseno."""
 
     def __init__(self) -> None:
         self._chunks: list[Chunk] = []
@@ -28,9 +28,9 @@ class NumpyIndex:
 
         matrix = np.asarray(vectors, dtype=float)
         if matrix.ndim != 2 or matrix.shape[0] != len(chunks):
-            raise ValueError("each chunk needs exactly one vector")
+            raise ValueError("cada fragmento necesita exactamente un vector")
         if self._matrix is not None and matrix.shape[1] != self._matrix.shape[1]:
-            raise ValueError("vector dimension does not match the index")
+            raise ValueError("la dimensión del vector no coincide con la del índice")
 
         self._matrix = _stack(self._matrix, _normalize(matrix))
         self._chunks.extend(chunks)
@@ -41,9 +41,9 @@ class NumpyIndex:
 
         query = np.asarray(vector, dtype=float)
         if query.ndim != 1:
-            raise ValueError("vector must be one-dimensional")
+            raise ValueError("el vector debe ser de una dimensión")
         if query.shape[0] != self._matrix.shape[1]:
-            raise ValueError("vector dimension does not match the index")
+            raise ValueError("la dimensión del vector no coincide con la del índice")
 
         norm = np.linalg.norm(query)
         if norm == 0:

@@ -1,1 +1,1 @@
-"""Document adapters."""
+"""Adaptadores de documento."""

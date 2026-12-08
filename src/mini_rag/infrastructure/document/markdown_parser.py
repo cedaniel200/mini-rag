@@ -1,8 +1,9 @@
-"""Split a Markdown document into chunks, one per level-2 section.
+"""Divide un documento Markdown en fragmentos, uno por sección de nivel 2.
 
-The rule is intentionally simple: every ``##`` heading starts a chunk and the
-heading itself becomes the section name. It is enough for a document written
-with one idea per section, and it keeps the retrieval explainable.
+La regla es deliberadamente simple: cada encabezado ``##`` abre un fragmento y
+el propio encabezado pasa a ser el nombre de la sección. Basta para un
+documento escrito con una idea por sección, y mantiene la recuperación
+explicable.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ _HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.MULTILINE)
 
 
 def split_markdown(text: str) -> list[Chunk]:
-    """Return one chunk per section, ignoring anything before the first one."""
+    """Devuelve un fragmento por sección, ignorando lo anterior al primero."""
     matches = list(_HEADING.finditer(text))
     if not matches:
         return _single_chunk(text)
