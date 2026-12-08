@@ -10,7 +10,7 @@
     <text x="24" y="66" fill="#7ee787">$</text>
     <text x="42" y="66" fill="#e6edf3">uv run python app.py ingest</text>
 
-    <text x="24" y="94" fill="#c9d1d9">7 fragmentos indexados.</text>
+    <text x="24" y="94" fill="#c9d1d9">8 fragmentos indexados.</text>
 
     <text x="24" y="130" fill="#7ee787">$</text>
     <text x="42" y="130" fill="#e6edf3">uv run python app.py ask "¿Cuánta agua tiene la miel?"</text>
@@ -18,7 +18,7 @@
     <text x="24" y="158" fill="#c9d1d9">Hola. Según el documento, la miel tiene alrededor del 18 % de agua, y la</text>
     <text x="24" y="182" fill="#c9d1d9">tabla indica que este contenido es típico. Hasta luego.</text>
 
-    <text x="24" y="218" fill="#8b949e">Secciones consultadas: Composición, Cómo se produce, Por qué no se echa a perder</text>
+    <text x="24" y="218" fill="#c9d1d9">Secciones consultadas: Composición, Cómo se produce, Por qué no se echa a perder</text>
 
     <text x="24" y="276" fill="#7ee787">$</text>
     <rect x="40" y="266" width="9" height="16" fill="#e6edf3"/>
