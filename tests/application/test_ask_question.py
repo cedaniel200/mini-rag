@@ -16,7 +16,7 @@ class FakeModel:
 
     def complete(self, prompt):
         self.prompts.append(prompt)
-        return "Hola. La miel tiene 18 % de agua. Gracias."
+        return "Hola. La miel tiene 18 % de agua. Hasta luego."
 
 
 def _build(top_k: int = 1) -> tuple[AskQuestion, FakeModel]:
