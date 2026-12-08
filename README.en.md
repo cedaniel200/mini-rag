@@ -1,7 +1,8 @@
 # mini-rag
 
 [![CI](https://github.com/cedaniel200/mini-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/cedaniel200/mini-rag/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![uv](https://img.shields.io/badge/uv-261230?logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 [Español](README.md)
