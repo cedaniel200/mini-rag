@@ -1,30 +1,48 @@
-"""Punto de composición: construye la app a partir de la configuración."""
+"""Punto de composición: construye los casos de uso a partir de la configuración.
+
+Cada adaptador lee su propia configuración; aquí solo se ensamblan.
+"""
 
 from __future__ import annotations
 
 from mini_rag.application.ask_question import AskQuestion
+from mini_rag.application.ensure_fresh import EnsureIndexFresh
+from mini_rag.application.ingest_document import IngestDocument
+from mini_rag.infrastructure.document.config import MarkdownSourceConfig
 from mini_rag.infrastructure.document.file_source import MarkdownFileSource
+from mini_rag.infrastructure.index.config import NumpyIndexConfig
+from mini_rag.infrastructure.index.manifest import JsonManifest
 from mini_rag.infrastructure.index.numpy_index import NumpyIndex
 from mini_rag.infrastructure.nvidia.client import NvidiaClient
+from mini_rag.infrastructure.nvidia.config import NvidiaConfig
 from mini_rag.infrastructure.settings import Settings
 
 
-def build_app(settings: Settings) -> AskQuestion:
-    """Carga el documento, lo indexa y devuelve el caso de uso."""
-    source = MarkdownFileSource(settings.document_path)
-    chunks = source.load()
-    if not chunks:
-        raise ValueError(f"el documento no tiene contenido: {settings.document_path}")
-
-    client = NvidiaClient(
-        api_key=settings.api_key,
-        chat_model=settings.chat_model,
-        embedding_model=settings.embedding_model,
-        temperature=settings.temperature,
-        top_p=settings.top_p,
-        enable_thinking=settings.enable_thinking,
+def build_ingest(settings: Settings) -> IngestDocument:
+    """Caso de uso que vectoriza el documento y guarda el índice."""
+    index_dir = NumpyIndexConfig.from_env().path
+    return IngestDocument(
+        source=MarkdownFileSource(MarkdownSourceConfig.from_env().path),
+        embedder=NvidiaClient.from_config(NvidiaConfig.from_env()),
+        index=NumpyIndex(index_dir),
+        manifest=JsonManifest(index_dir),
     )
-    index = NumpyIndex()
-    index.add(chunks, client.embed([chunk.text for chunk in chunks], input_type="passage"))
 
-    return AskQuestion(index=index, embedder=client, model=client, top_k=settings.top_k)
+
+def build_ask(settings: Settings) -> AskQuestion:
+    """Caso de uso que responde con el índice guardado."""
+    client = NvidiaClient.from_config(NvidiaConfig.from_env())
+    return AskQuestion(
+        index=NumpyIndex(NumpyIndexConfig.from_env().path),
+        embedder=client,
+        model=client,
+        top_k=settings.top_k,
+    )
+
+
+def build_freshness_check(settings: Settings) -> EnsureIndexFresh:
+    """Comprueba que el índice corresponde al documento actual."""
+    return EnsureIndexFresh(
+        MarkdownFileSource(MarkdownSourceConfig.from_env().path),
+        JsonManifest(NumpyIndexConfig.from_env().path),
+    )

@@ -1,20 +1,29 @@
-import pytest
+from pathlib import Path
 
+from mini_rag.infrastructure.document.config import MarkdownSourceConfig
+from mini_rag.infrastructure.index.config import NumpyIndexConfig
 from mini_rag.infrastructure.settings import Settings
 
 
-def test_reads_the_default_chat_model(monkeypatch):
-    monkeypatch.setenv("NVIDIA_API_KEY", "clave")
-    monkeypatch.delenv("MINI_RAG_MODEL", raising=False)
+def test_reads_top_k_from_the_environment(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_TOP_K", "5")
 
-    settings = Settings.from_env()
-
-    assert settings.chat_model == "nvidia/nemotron-3-super-120b-a12b"
-    assert settings.enable_thinking is False
+    assert Settings.from_env().top_k == 5
 
 
-def test_rejects_a_missing_api_key(monkeypatch):
-    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+def test_defaults_to_three(monkeypatch):
+    monkeypatch.delenv("MINI_RAG_TOP_K", raising=False)
 
-    with pytest.raises(ValueError):
-        Settings.from_env()
+    assert Settings.from_env().top_k == 3
+
+
+def test_index_dir_defaults_to_index(monkeypatch):
+    monkeypatch.delenv("MINI_RAG_INDEX_DIR", raising=False)
+
+    assert NumpyIndexConfig.from_env().path == Path("index")
+
+
+def test_document_defaults_to_documento(monkeypatch):
+    monkeypatch.delenv("MINI_RAG_DOCUMENT", raising=False)
+
+    assert MarkdownSourceConfig.from_env().path == Path("documento.md")
