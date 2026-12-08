@@ -24,8 +24,13 @@ def _commit(repo: Path, message: str) -> None:
     _git(repo, "commit", "-q", "-m", message)
 
 
-def _run(repo: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(SCRIPT)], cwd=repo, capture_output=True, text=True)
+def _run(directory: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        cwd=directory,
+        capture_output=True,
+        text=True,
+    )
 
 
 def _branch(repo: Path) -> str:
@@ -121,3 +126,35 @@ def test_second_run_reuses_the_branch(tmp_path: Path):
     assert result.returncode == 0
     assert "ya existía" in result.stdout
     assert _branch(repo) == "practice"
+
+
+def test_without_git_removes_evals_and_renames_the_workflow(tmp_path: Path):
+    (tmp_path / "app.py").write_text("print('hola')\n", encoding="utf-8")
+    _add_evals(tmp_path)
+    workflows = _add_workflow(tmp_path)
+
+    result = _run(tmp_path)
+
+    assert result.returncode == 0
+    assert not (tmp_path / "evals").exists()
+    assert not (workflows / "eval.yml").exists()
+    assert (workflows / "eval.yml.example").exists()
+    assert "sin crear rama" in result.stdout
+    assert not (tmp_path / ".git").exists()
+
+
+def test_without_git_and_without_eval_files_does_not_fail(tmp_path: Path):
+    result = _run(tmp_path)
+
+    assert result.returncode == 0
+    assert "no había evaluaciones" in result.stdout.lower()
+
+
+def test_without_git_refuses_push_and_changes_nothing(tmp_path: Path):
+    _add_evals(tmp_path)
+
+    result = _run(tmp_path, "--push")
+
+    assert result.returncode == 1
+    assert "no hay rama que publicar" in result.stderr
+    assert (tmp_path / "evals").exists()

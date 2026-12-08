@@ -123,7 +123,7 @@ que responda bien.
 
 ## Práctica
 
-Si quieres escribir las pruebas de evaluación desde cero:
+Si quieres escribir las pruebas de evaluación desde cero, con un clon o un fork:
 
 ```bash
 uv run python scripts/prepare_practice.py --push
@@ -132,6 +132,9 @@ uv run python scripts/prepare_practice.py --push
 Crea la rama `practice` desde el estado actual y quita `evals/`; el workflow de
 evaluación queda como `eval.yml.example`. Hoy la rama es una copia de `main`;
 cuando `main` tenga evaluaciones, nace sin ellas.
+
+Si descargaste el ZIP, ejecuta el script sin `--push`: no hay repositorio git,
+así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
 
 ## CI
 

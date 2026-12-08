@@ -1,8 +1,11 @@
-"""Prepara una rama de práctica sin las pruebas de evaluación.
+"""Prepara una copia de práctica sin las pruebas de evaluación.
 
-Crea la rama ``practice`` desde el estado actual, elimina ``evals/`` y deja el
-workflow de evaluación como ``eval.yml.example``. Es idempotente: si no hay
-nada que quitar, la rama se crea igual.
+Dentro de un repositorio git crea la rama ``practice`` desde el estado actual.
+Fuera de git (por ejemplo, tras descargar el ZIP) solo limpia los archivos, sin
+rama ni commit. En ambos casos elimina ``evals/`` y deja el workflow de
+evaluación como ``eval.yml.example``.
+
+Es idempotente: si no hay nada que quitar, sigue sin fallar.
 
 Uso:
     uv run python scripts/prepare_practice.py [--push]
@@ -26,17 +29,42 @@ COMMIT_MESSAGE = "chore: prepara la rama de práctica sin evals"
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="prepare_practice",
-        description="Crea la rama de práctica sin las pruebas de evaluación.",
+        description=(
+            "Quita las pruebas de evaluación. En un repositorio git crea la rama "
+            "practice; fuera de git solo limpia los archivos."
+        ),
     )
     parser.add_argument("--push", action="store_true", help="publica la rama en origin")
     args = parser.parse_args(argv)
 
-    try:
-        root = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel"))
-    except RuntimeError:
-        print("Error: no estás dentro de un repositorio git.", file=sys.stderr)
+    root = _repo_root()
+    if root is None:
+        return _clean_without_git(args.push)
+    return _clean_with_git(root, args.push)
+
+
+def _clean_without_git(push: bool) -> int:
+    if push:
+        print(
+            "Error: no estás dentro de un repositorio git, así que no hay rama que publicar. "
+            "Vuelve a ejecutar el script sin --push.",
+            file=sys.stderr,
+        )
         return 1
 
+    root = Path.cwd()
+    print("No estás dentro de un repositorio git: se limpian los archivos sin crear rama.")
+
+    if _remove_evals(root):
+        print("Evaluaciones eliminadas.")
+    else:
+        print("No había evaluaciones que quitar.")
+
+    print("\nSiguiente paso: escribe tu eval y sigue trabajando en esta carpeta.")
+    return 0
+
+
+def _clean_with_git(root: Path, push: bool) -> int:
     if _git(root, "status", "--porcelain"):
         print(
             "Error: el árbol no está limpio. Haz commit o stash antes de continuar.",
@@ -58,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("No había evaluaciones que quitar: la rama ya estaba limpia.")
 
-    if args.push:
+    if push:
         try:
             _git(root, "push", "-u", "origin", BRANCH)
         except RuntimeError as error:
@@ -68,6 +96,14 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"\nEstás en {BRANCH}. Siguiente paso: escribe tu eval y haz commit.")
     return 0
+
+
+def _repo_root() -> Path | None:
+    """Devuelve la raíz del repositorio o ``None`` si no hay git."""
+    try:
+        return Path(_git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    except (RuntimeError, OSError):
+        return None
 
 
 def _git(cwd: Path, *args: str) -> str:

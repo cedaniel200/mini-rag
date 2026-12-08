@@ -125,7 +125,7 @@ answering well.
 
 ## Practice
 
-If you want to write the evaluation tests from scratch:
+If you want to write the evaluation tests from scratch, with a clone or a fork:
 
 ```bash
 uv run python scripts/prepare_practice.py --push
@@ -134,6 +134,9 @@ uv run python scripts/prepare_practice.py --push
 Creates the `practice` branch from the current state and removes `evals/`; the
 evaluation workflow stays as `eval.yml.example`. Today the branch is a copy of
 `main`; when `main` has evaluations, it starts without them.
+
+If you downloaded the ZIP, run the script without `--push`: there is no git
+repository, so it just removes `evals/` and renames the workflow, without a branch.
 
 ## CI
 
