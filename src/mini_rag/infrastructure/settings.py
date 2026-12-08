@@ -14,6 +14,7 @@ DEFAULT_TEMPERATURE = 1.0
 DEFAULT_TOP_P = 0.95
 DEFAULT_ENABLE_THINKING = False
 DEFAULT_DOCUMENT = "documento.md"
+DEFAULT_INDEX_DIR = "index"
 DEFAULT_TOP_K = 3
 
 
@@ -25,6 +26,7 @@ class Settings:
     chat_model: str
     embedding_model: str
     document_path: Path
+    index_dir: Path
     top_k: int
     temperature: float
     top_p: float
@@ -43,6 +45,7 @@ class Settings:
             chat_model=os.getenv("MINI_RAG_MODEL", DEFAULT_MODEL),
             embedding_model=os.getenv("MINI_RAG_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
             document_path=Path(os.getenv("MINI_RAG_DOCUMENT", DEFAULT_DOCUMENT)),
+            index_dir=Path(os.getenv("MINI_RAG_INDEX_DIR", DEFAULT_INDEX_DIR)),
             top_k=int(os.getenv("MINI_RAG_TOP_K", str(DEFAULT_TOP_K))),
             temperature=float(os.getenv("MINI_RAG_TEMPERATURE", str(DEFAULT_TEMPERATURE))),
             top_p=float(os.getenv("MINI_RAG_TOP_P", str(DEFAULT_TOP_P))),

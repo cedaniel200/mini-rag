@@ -21,7 +21,10 @@ class FakeModel:
 
 def _build(top_k: int = 1) -> tuple[AskQuestion, FakeModel]:
     index = NumpyIndex()
-    index.add([Chunk("Composición", "La miel tiene 18 % de agua.")], [[1.0, 0.0]])
+    index.replace(
+        [Chunk(source="doc.md", section="Composición", text="La miel tiene 18 % de agua.")],
+        [[1.0, 0.0]],
+    )
     model = FakeModel()
     return AskQuestion(index=index, embedder=FakeEmbedder(), model=model, top_k=top_k), model
 
