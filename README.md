@@ -78,6 +78,7 @@ src/mini_rag/
 ├── domain/           # modelos y puertos, sin dependencias
 ├── application/      # casos de uso: ingesta y consulta
 └── infrastructure/   # NVIDIA, numpy, lectura de archivos
+docs/                 # ejemplo visual de la CLI
 app.py                # entrada para `python app.py`
 documento.md          # documento de ejemplo
 index/                # generado por `ingest`; no se versiona
