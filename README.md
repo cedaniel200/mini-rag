@@ -98,9 +98,6 @@ index/                # generado por `ingest`; no se versiona
   índice no lo detecta solo.
 - **Id derivado del contenido**: cada fragmento identifica origen, sección y
   texto. Reingestar no duplica, y es la clave del *upsert* futuro en una base.
-- **Nemotron 3 Super sin razonamiento**: el modelo por defecto puede razonar
-  antes de responder; se apaga con `MINI_RAG_ENABLE_THINKING=false` para que la
-  respuesta sea directa y respete el saludo, el contenido y la despedida.
 - **Embeddings de 10 240 tokens**: el modelo de embeddings trunca las entradas
   largas; las secciones del documento deben caber en ese límite.
 - **Una pregunta por ejecución**: no hay conversación ni memoria entre preguntas.

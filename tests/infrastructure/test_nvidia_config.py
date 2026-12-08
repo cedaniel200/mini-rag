@@ -10,15 +10,13 @@ def test_reads_the_defaults(monkeypatch):
         "MINI_RAG_EMBEDDING_MODEL",
         "MINI_RAG_TEMPERATURE",
         "MINI_RAG_TOP_P",
-        "MINI_RAG_ENABLE_THINKING",
     ):
         monkeypatch.delenv(name, raising=False)
 
     config = NvidiaConfig.from_env()
 
-    assert config.chat_model == "nvidia/nemotron-3-super-120b-a12b"
+    assert config.chat_model == "meta/llama-3.3-70b-instruct"
     assert config.embedding_model == "nvidia/nemotron-3.5-embed-1b"
-    assert config.enable_thinking is False
     assert config.temperature == 1.0
     assert config.top_p == 0.95
 
