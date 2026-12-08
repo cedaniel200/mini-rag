@@ -1,5 +1,11 @@
 # mini-rag
 
+[![CI](https://github.com/cedaniel200/mini-rag/actions/workflows/ci.yml/badge.svg)](https://github.com/cedaniel200/mini-rag/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+[English](README.en.md)
+
 Un RAG pequeño y legible: responde preguntas sobre un documento Markdown usando
 solo ese documento.
 
@@ -50,8 +56,8 @@ Hola. Según el documento, la miel tiene alrededor del 18 % de agua. Gracias.
 Fuentes: Composición
 ```
 
-Si el documento cambió desde la última ingesta, `ask` lo detecta y pide
-ejecutar `ingest` antes de responder.
+Si no hay índice o el documento cambió desde la última ingesta, `ask` lo detecta
+y pide ejecutar `ingest` antes de responder.
 
 ## Estructura
 
@@ -78,6 +84,9 @@ index/                # generado por `ingest`; no se versiona
 - **El índice es un artefacto**: `index/` no se versiona. La ingesta guarda el
   hash del documento y es idempotente: si nada cambió, no vuelve a llamar al
   modelo.
+- **El índice está atado al documento y al modelo**: cambiar el modelo de
+  embeddings deja vectores de espacios distintos. Hay que reingestar, y el
+  índice no lo detecta solo.
 - **Id derivado del contenido**: cada fragmento identifica origen, sección y
   texto. Reingestar no duplica, y es la clave del *upsert* futuro en una base.
 - **Nemotron 3 Super sin razonamiento**: el modelo por defecto puede razonar
