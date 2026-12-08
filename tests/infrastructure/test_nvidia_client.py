@@ -40,7 +40,38 @@ def test_complete_returns_the_message_without_spaces():
     client = NvidiaClient("key", "chat", "embed", session=session)
 
     assert client.complete("prompt") == "hola"
-    assert session.calls[0]["json"]["temperature"] == 0
+
+
+def test_complete_sends_the_generation_settings():
+    session = FakeSession({"choices": [{"message": {"content": "hola"}}]})
+    client = NvidiaClient("key", "chat", "embed", session=session)
+
+    client.complete("prompt")
+
+    payload = session.calls[0]["json"]
+    assert payload["temperature"] == 1.0
+    assert payload["top_p"] == 0.95
+    assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+def test_complete_accepts_other_generation_settings():
+    session = FakeSession({"choices": [{"message": {"content": "hola"}}]})
+    client = NvidiaClient(
+        "key",
+        "chat",
+        "embed",
+        session=session,
+        temperature=0.2,
+        top_p=0.8,
+        enable_thinking=True,
+    )
+
+    client.complete("prompt")
+
+    payload = session.calls[0]["json"]
+    assert payload["temperature"] == 0.2
+    assert payload["top_p"] == 0.8
+    assert payload["chat_template_kwargs"] == {"enable_thinking": True}
 
 
 def test_rejects_an_empty_api_key():

@@ -20,6 +20,9 @@ def build_app(settings: Settings) -> AskQuestion:
         api_key=settings.api_key,
         chat_model=settings.chat_model,
         embedding_model=settings.embedding_model,
+        temperature=settings.temperature,
+        top_p=settings.top_p,
+        enable_thinking=settings.enable_thinking,
     )
     index = NumpyIndex()
     index.add(chunks, client.embed([chunk.text for chunk in chunks], input_type="passage"))

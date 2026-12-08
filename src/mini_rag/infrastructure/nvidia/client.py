@@ -25,6 +25,9 @@ class NvidiaClient:
         base_url: str = BASE_URL,
         session: requests.Session | None = None,
         timeout: float = 60.0,
+        temperature: float = 1.0,
+        top_p: float = 0.95,
+        enable_thinking: bool = False,
     ) -> None:
         if not api_key.strip():
             raise ValueError("la clave de API no puede estar vacía")
@@ -34,6 +37,9 @@ class NvidiaClient:
         self._base_url = base_url.rstrip("/")
         self._session = session or requests.Session()
         self._timeout = timeout
+        self._temperature = temperature
+        self._top_p = top_p
+        self._enable_thinking = enable_thinking
 
     def embed(self, texts: Sequence[str], input_type: str = "query") -> list[list[float]]:
         """Devuelve un vector por texto. Usa ``passage`` al indexar fragmentos."""
@@ -50,7 +56,9 @@ class NvidiaClient:
         payload = {
             "model": self._chat_model,
             "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0,
+            "temperature": self._temperature,
+            "top_p": self._top_p,
+            "chat_template_kwargs": {"enable_thinking": self._enable_thinking},
         }
         data = self._post("/chat/completions", payload)
         return data["choices"][0]["message"]["content"].strip()
