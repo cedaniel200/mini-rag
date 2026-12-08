@@ -87,5 +87,8 @@ class NvidiaClient:
             headers={"Authorization": f"Bearer {self._api_key}"},
             timeout=self._timeout,
         )
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as error:
+            raise requests.HTTPError(f"{error} — {response.text}", response=response) from error
         return response.json()
