@@ -89,8 +89,7 @@ index/                # generado por `ingest`; no se versiona
 - **Puertos y adaptadores**: el caso de uso no conoce NVIDIA. Cambiar de
   proveedor es cambiar un archivo de `infrastructure`.
 - **Ingesta separada de la consulta**: `ingest` vectoriza y guarda; `ask` carga
-  el índice. Es el ciclo de un RAG en producción, y evita pagar embeddings en
-  cada pregunta.
+  el índice. Evita pagar embeddings en cada pregunta.
 - **El índice es un artefacto**: `index/` no se versiona. La ingesta guarda el
   hash del documento y es idempotente: si nada cambió, no vuelve a llamar al
   modelo.
