@@ -1,6 +1,6 @@
 """Prompt que se envía al modelo.
 
-Cuatro reglas, ni una más: cada una es fácil de verificar y el modelo tiene poco
+Cinco reglas, ni una más: cada una es fácil de verificar y el modelo tiene poco
 margen para improvisar.
 """
 
