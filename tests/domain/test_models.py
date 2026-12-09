@@ -1,6 +1,6 @@
 import pytest
 
-from mini_rag.domain.models import Answer, Chunk, Citation
+from mini_rag.domain.models import Answer, Chunk, Citation, RetrievedChunk
 
 
 def test_chunk_derives_a_stable_id():
@@ -56,3 +56,12 @@ def test_answer_starts_without_citations():
 def test_answer_rejects_empty_text():
     with pytest.raises(ValueError):
         Answer(text=" ")
+
+
+def test_citation_copies_a_retrieved_chunk():
+    chunk = Chunk(source="doc.md", section="Uno", text="Texto.")
+
+    citation = Citation.from_retrieved(RetrievedChunk(chunk=chunk, score=0.5))
+
+    assert citation.chunk_id == chunk.id
+    assert (citation.section, citation.text, citation.score) == ("Uno", "Texto.", 0.5)
