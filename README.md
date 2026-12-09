@@ -62,6 +62,50 @@ Secciones consultadas: Composición
 Si no hay índice o el documento cambió desde la última ingesta, `ask` lo detecta
 y pide ejecutar `ingest` antes de responder.
 
+## Automatización (interno)
+
+Para el pipeline de evaluación —el eval que corre en CI— y para inspeccionar el
+índice hay dos comandos que **no forman parte del paquete publicado**: viven en
+el código fuente, se ejecutan con `python -m`, y no son la interfaz para un
+usuario.
+
+```bash
+uv run python -m mini_rag.qa.trace "¿Cuánta agua tiene la miel?"
+uv run python -m mini_rag.qa.retrieve "¿Cuánta agua tiene la miel?"
+```
+
+`trace` devuelve la respuesta, el modelo y las citas; `retrieve`, solo los
+fragmentos, sin llamar al modelo de chat.
+
+Salida de `trace`:
+
+```json
+{
+  "schema": 1,
+  "question": "¿Cuánta agua tiene la miel?",
+  "answer": "Hola. Según el documento…",
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "citations": [
+    {
+      "id": "46191f363bed71b9",
+      "section": "Composición",
+      "score": 0.632906,
+      "text": "…"
+    }
+  ]
+}
+```
+
+- `schema` versiona el contrato: un cambio de forma no rompe el eval en silencio.
+- `score` es la similitud de coseno, no un porcentaje.
+- Los errores van a `stderr` y el código de salida es `1`.
+- La traza se guarda redirigiendo a `traces/`, que no se versiona.
+
+`retrieve` devuelve el mismo objeto sin `answer` ni `model`.
+
+El wheel publicado excluye `mini_rag.qa`: quien instala el producto no tiene
+estos comandos.
+
 ## Cambiar el documento
 
 1. Reemplaza `documento.md` por el nuevo, con secciones `##`.
@@ -76,13 +120,15 @@ documento anterior.
 ```text
 src/mini_rag/
 ├── domain/           # modelos y puertos, sin dependencias
-├── application/      # casos de uso: ingesta y consulta
-└── infrastructure/   # NVIDIA, numpy, lectura de archivos
+├── application/      # casos de uso: ingesta, recuperación y consulta
+├── infrastructure/   # NVIDIA, numpy, lectura de archivos
+└── qa/               # comandos internos: traza y recuperación
 docs/                 # ejemplo visual de la CLI
 scripts/              # prepara la rama de práctica
 app.py                # entrada para `python app.py`
 documento.md          # documento de ejemplo
 index/                # generado por `ingest`; no se versiona
+traces/               # trazas de la superficie interna; no se versiona
 ```
 
 ## Decisiones
@@ -108,6 +154,10 @@ index/                # generado por `ingest`; no se versiona
 - **Embeddings de 32 768 tokens**: el modelo de embeddings trunca las entradas
   largas; las secciones del documento deben caber en ese límite.
 - **Una pregunta por ejecución**: no hay conversación ni memoria entre preguntas.
+- **Superficie interna separada**: la traza y la recuperación viven en
+  `mini_rag.qa`, con `python -m`, y el wheel excluye ese paquete. Lo que necesita
+  el pipeline de evaluación —los fragmentos y sus puntuaciones— no está en la
+  interfaz del usuario, sino en la de QA.
 
 ## Pruebas
 
