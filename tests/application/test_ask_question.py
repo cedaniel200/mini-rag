@@ -29,13 +29,37 @@ def _build(top_k: int = 1) -> tuple[AskQuestion, FakeModel]:
     return AskQuestion(index=index, embedder=FakeEmbedder(), model=model, top_k=top_k), model
 
 
-def test_returns_the_model_answer_and_the_sources():
+def test_returns_the_answer_with_its_citations():
     app, _ = _build()
 
     answer = app("¿Cuánta agua tiene la miel?")
 
     assert answer.text.startswith("Hola.")
-    assert answer.sources == ("Composición",)
+    citation = answer.citations[0]
+    assert citation.section == "Composición"
+    assert citation.text == "La miel tiene 18 % de agua."
+    assert (
+        citation.chunk_id
+        == Chunk(source="doc.md", section="Composición", text="La miel tiene 18 % de agua.").id
+    )
+    assert citation.score == pytest.approx(1.0)
+
+
+def test_orders_the_citations_by_similarity():
+    index = NumpyIndex()
+    index.replace(
+        [
+            Chunk(source="doc.md", section="Composición", text="18 % de agua."),
+            Chunk(source="doc.md", section="Datos", text="320 variedades."),
+        ],
+        [[1.0, 0.0], [0.0, 1.0]],
+    )
+    app = AskQuestion(index=index, embedder=FakeEmbedder(), model=FakeModel(), top_k=2)
+
+    answer = app("¿Cuánta agua tiene la miel?")
+
+    assert [citation.section for citation in answer.citations] == ["Composición", "Datos"]
+    assert answer.citations[0].score > answer.citations[1].score
 
 
 def test_sends_the_retrieved_section_in_the_prompt():
@@ -63,7 +87,7 @@ def test_without_chunks_answers_without_calling_the_model():
     answer = app("¿Cuánta agua tiene la miel?")
 
     assert answer.text == "No aparece en el documento."
-    assert answer.sources == ()
+    assert answer.citations == ()
     assert model.prompts == []
 
 

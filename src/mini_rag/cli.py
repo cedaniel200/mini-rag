@@ -8,10 +8,12 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections.abc import Sequence
 
 from dotenv import load_dotenv
 
 from mini_rag.domain.errors import StaleIndexError
+from mini_rag.domain.models import Citation
 from mini_rag.infrastructure.settings import Settings
 from mini_rag.infrastructure.wiring import build_ask, build_freshness_check, build_ingest
 
@@ -50,9 +52,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(strip_markdown(answer.text))
-    if answer.sources:
-        print(f"\nSecciones consultadas: {', '.join(answer.sources)}")
+    sections = sections_of(answer.citations)
+    if sections:
+        print(f"\nSecciones consultadas: {', '.join(sections)}")
     return 0
+
+
+def sections_of(citations: Sequence[Citation]) -> tuple[str, ...]:
+    """Nombres de sección, sin repetir y en el orden en que se recuperaron."""
+    return tuple(dict.fromkeys(citation.section for citation in citations))
 
 
 def strip_markdown(text: str) -> str:
