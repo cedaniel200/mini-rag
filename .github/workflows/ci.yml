@@ -17,3 +17,28 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+
+  paquete:
+    name: Verifica el paquete
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv build
+      - name: Comprueba el contenido del wheel
+        run: |
+          wheel=$(find dist -name '*.whl' -print -quit)
+          if [ -z "$wheel" ]; then
+            echo "::error::no se generó ningún wheel en dist/"
+            exit 1
+          fi
+          if ! unzip -l "$wheel" | grep -q 'mini_rag/cli.py'; then
+            echo "::error::$(basename "$wheel") no incluye mini_rag/cli.py: el paquete no trae el producto"
+            unzip -l "$wheel"
+            exit 1
+          fi
+          if unzip -l "$wheel" | grep -q 'mini_rag/qa/'; then
+            echo "::error::$(basename "$wheel") incluye mini_rag/qa; revisa el exclude de [tool.hatch.build.targets.wheel]"
+            exit 1
+          fi
+          echo "wheel verificado: $(basename "$wheel") trae el producto y no la capa interna"
