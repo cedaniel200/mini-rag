@@ -32,7 +32,7 @@ class NvidiaConfig:
             )
         return cls(
             api_key=api_key,
-            chat_model=os.getenv("MINI_RAG_MODEL", DEFAULT_MODEL),
+            chat_model=cls.model_from_env(),
             embedding_model=os.getenv("MINI_RAG_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL),
             temperature=float(os.getenv("MINI_RAG_TEMPERATURE", str(DEFAULT_TEMPERATURE))),
             top_p=float(os.getenv("MINI_RAG_TOP_P", str(DEFAULT_TOP_P))),
@@ -40,6 +40,11 @@ class NvidiaConfig:
                 os.getenv("MINI_RAG_ENABLE_THINKING", str(DEFAULT_ENABLE_THINKING))
             ),
         )
+
+    @classmethod
+    def model_from_env(cls) -> str:
+        """Devuelve el modelo de chat configurado, sin exigir la clave."""
+        return os.getenv("MINI_RAG_MODEL", DEFAULT_MODEL)
 
 
 def _as_bool(value: str) -> bool:

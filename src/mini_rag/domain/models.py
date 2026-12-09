@@ -57,6 +57,16 @@ class Citation:
     text: str
     score: float
 
+    @classmethod
+    def from_retrieved(cls, retrieved: RetrievedChunk) -> Citation:
+        """Copia los datos de un fragmento recuperado."""
+        return cls(
+            chunk_id=retrieved.chunk.id,
+            section=retrieved.chunk.section,
+            text=retrieved.chunk.text,
+            score=retrieved.score,
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class Answer:

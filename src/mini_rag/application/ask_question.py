@@ -35,13 +35,5 @@ class AskQuestion:
 
         prompt = build_prompt(question, [item.chunk for item in retrieved])
         text = self._model.complete(prompt)
-        citations = tuple(
-            Citation(
-                chunk_id=item.chunk.id,
-                section=item.chunk.section,
-                text=item.chunk.text,
-                score=item.score,
-            )
-            for item in retrieved
-        )
+        citations = tuple(Citation.from_retrieved(item) for item in retrieved)
         return Answer(text=text, citations=citations)

@@ -8,6 +8,7 @@ from __future__ import annotations
 from mini_rag.application.ask_question import AskQuestion
 from mini_rag.application.ensure_fresh import EnsureIndexFresh
 from mini_rag.application.ingest_document import IngestDocument
+from mini_rag.application.retrieve_chunks import RetrieveChunks
 from mini_rag.infrastructure.document.config import MarkdownSourceConfig
 from mini_rag.infrastructure.document.file_source import MarkdownFileSource
 from mini_rag.infrastructure.index.config import NumpyIndexConfig
@@ -36,6 +37,15 @@ def build_ask(settings: Settings) -> AskQuestion:
         index=NumpyIndex(NumpyIndexConfig.from_env().path),
         embedder=client,
         model=client,
+        top_k=settings.top_k,
+    )
+
+
+def build_retrieve(settings: Settings) -> RetrieveChunks:
+    """Caso de uso que recupera fragmentos, sin llamar al modelo."""
+    return RetrieveChunks(
+        index=NumpyIndex(NumpyIndexConfig.from_env().path),
+        embedder=NvidiaClient.from_config(NvidiaConfig.from_env()),
         top_k=settings.top_k,
     )
 
