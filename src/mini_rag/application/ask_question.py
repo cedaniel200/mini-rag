@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from mini_rag.application.prompt import NO_ANSWER, build_prompt
-from mini_rag.domain.models import Answer
+from mini_rag.domain.models import Answer, Citation
 from mini_rag.domain.ports import ChunkIndex, Embedder, LanguageModel
 
 
@@ -31,9 +31,17 @@ class AskQuestion:
         vector = self._embedder.embed([question])[0]
         retrieved = self._index.search(vector, limit=self._top_k)
         if not retrieved:
-            return Answer(text=NO_ANSWER, sources=())
+            return Answer(text=NO_ANSWER)
 
         prompt = build_prompt(question, [item.chunk for item in retrieved])
         text = self._model.complete(prompt)
-        sources = tuple(dict.fromkeys(item.chunk.section for item in retrieved))
-        return Answer(text=text, sources=sources)
+        citations = tuple(
+            Citation(
+                chunk_id=item.chunk.id,
+                section=item.chunk.section,
+                text=item.chunk.text,
+                score=item.score,
+            )
+            for item in retrieved
+        )
+        return Answer(text=text, citations=citations)

@@ -1,6 +1,6 @@
 import pytest
 
-from mini_rag.domain.models import Answer, Chunk
+from mini_rag.domain.models import Answer, Chunk, Citation
 
 
 def test_chunk_derives_a_stable_id():
@@ -40,12 +40,19 @@ def test_chunk_rejects_an_empty_text():
         Chunk(source="doc.md", section="Uno", text="   ")
 
 
-def test_answer_keeps_sources():
-    answer = Answer(text="18 %", sources=("Composición",))
+def test_answer_keeps_its_citations():
+    citation = Citation(chunk_id="a1b2c3", section="Composición", text="18 %", score=0.83)
 
-    assert answer.sources == ("Composición",)
+    answer = Answer(text="18 %", citations=(citation,))
+
+    assert answer.citations == (citation,)
+    assert answer.citations[0].score == 0.83
+
+
+def test_answer_starts_without_citations():
+    assert Answer(text="No aparece en el documento.").citations == ()
 
 
 def test_answer_rejects_empty_text():
     with pytest.raises(ValueError):
-        Answer(text=" ", sources=())
+        Answer(text=" ")

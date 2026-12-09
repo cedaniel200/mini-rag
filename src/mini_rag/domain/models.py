@@ -45,11 +45,25 @@ class RetrievedChunk:
 
 
 @dataclass(frozen=True, slots=True)
+class Citation:
+    """Un fragmento del que salió la respuesta, con su puntuación.
+
+    Reúne el identificador del fragmento, la sección, el texto y la similitud
+    de coseno que devolvió el índice.
+    """
+
+    chunk_id: str
+    section: str
+    text: str
+    score: float
+
+
+@dataclass(frozen=True, slots=True)
 class Answer:
-    """La respuesta final y las secciones de las que se construyó."""
+    """La respuesta final y las citas de las que se construyó."""
 
     text: str
-    sources: tuple[str, ...]
+    citations: tuple[Citation, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.text.strip():
