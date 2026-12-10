@@ -9,3 +9,5 @@ __pycache__/
 /index/
 dist/
 /traces/
+results*.json
+node_modules/
