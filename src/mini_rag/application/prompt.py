@@ -1,6 +1,6 @@
 """Prompt que se envía al modelo.
 
-Cinco reglas, ni una más: cada una es fácil de verificar y el modelo tiene poco
+Seis reglas, ni una más: cada una es fácil de verificar y el modelo tiene poco
 margen para improvisar.
 """
 
@@ -16,7 +16,9 @@ INSTRUCTIONS = """Eres un asistente que responde preguntas sobre el documento ad
 2. La información de la respuesta sale del documento; no inventes datos.
 3. Si la respuesta no está, di: "No aparece en el documento."
 4. Si la pregunta no trata sobre el tema, dilo y pide que la reformule.
-5. Responde en dos o tres frases."""
+5. Conserva las condiciones del documento: si un dato depende de un umbral, un rango o
+   una temperatura, dilo. No presentes como absoluto lo que la fuente condiciona.
+6. Responde en dos o tres frases."""
 
 NO_ANSWER = "No aparece en el documento."
 
