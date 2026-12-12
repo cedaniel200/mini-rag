@@ -1,0 +1,36 @@
+name: Eval
+
+on:
+  pull_request:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --all-extras
+
+      - name: Eval de respuestas
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          PROMPTFOO_PASS_RATE_THRESHOLD: 0.8
+        run: |
+          uv run python app.py ingest
+          npx promptfoo@latest eval -c evals/promptfooconfig.yaml --no-cache -o results.json
+
+      - name: Eval de recuperación
+        continue-on-error: true      # informa, no bloquea
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          PROMPTFOO_PASS_RATE_THRESHOLD: 0.8
+        run: npx promptfoo@latest eval -c evals/rag.yaml --no-cache -o results-rag.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: results*.json

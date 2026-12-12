@@ -1,0 +1,300 @@
+{
+  "evalId": "eval-McG-2026-12-12T16:04:16",
+  "results": {
+    "version": 3,
+    "timestamp": "2026-12-12T16:04:16.754Z",
+    "prompts": [
+      {
+        "id": "8868fc514e5f7bd1a350480c5a825cd0f5b47b6c0c8da0ca62be71158f638c23",
+        "raw": "{{query}}",
+        "label": "{{query}}",
+        "provider": "exec:uv run python -m mini_rag.qa.trace",
+        "metrics": {
+          "score": 1,
+          "testPassCount": 1,
+          "testFailCount": 0,
+          "testErrorCount": 0,
+          "testCacheHitCount": 0,
+          "assertPassCount": 1,
+          "assertFailCount": 0,
+          "totalLatencyMs": 1574,
+          "tokenUsage": {
+            "prompt": 0,
+            "completion": 0,
+            "cached": 0,
+            "total": 0,
+            "numRequests": 1,
+            "completionDetails": {
+              "reasoning": 0,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "assertions": {
+              "total": 2918,
+              "prompt": 1136,
+              "completion": 1782,
+              "cached": 0,
+              "numRequests": 2,
+              "completionDetails": {
+                "reasoning": 1373,
+                "acceptedPrediction": 0,
+                "rejectedPrediction": 0,
+                "cacheReadInputTokens": 0,
+                "cacheCreationInputTokens": 0
+              }
+            }
+          },
+          "namedScores": {},
+          "namedScoresCount": {},
+          "namedScoreWeights": {},
+          "cost": 0
+        }
+      }
+    ],
+    "results": [
+      {
+        "cost": 0,
+        "gradingResult": {
+          "pass": true,
+          "score": 1,
+          "reason": "All assertions passed",
+          "namedScores": {},
+          "tokensUsed": {
+            "total": 2918,
+            "prompt": 1136,
+            "completion": 1782,
+            "cached": 0,
+            "numRequests": 2,
+            "completionDetails": {
+              "reasoning": 1373,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          },
+          "componentResults": [
+            {
+              "assertion": {
+                "type": "context-faithfulness",
+                "contextTransform": "JSON.parse(output).citations.map(c => c.text).join(\"\\n\\n\")",
+                "threshold": 0.4
+              },
+              "pass": true,
+              "score": 1,
+              "reason": "Faithfulness 1.00 is >= 0.4",
+              "tokensUsed": {
+                "total": 2918,
+                "prompt": 1136,
+                "completion": 1782,
+                "cached": 0,
+                "numRequests": 2,
+                "completionDetails": {
+                  "reasoning": 1373,
+                  "acceptedPrediction": 0,
+                  "rejectedPrediction": 0,
+                  "cacheReadInputTokens": 0,
+                  "cacheCreationInputTokens": 0
+                }
+              },
+              "metadata": {
+                "context": "La clave es la **humedad**. Mientras el contenido de agua esté **por debajo del 18 %**, no hay suficiente agua libre para que crezcan microorganismos. Por encima de ese valor, la miel puede fermentar.\n\nA eso se suman dos factores: la miel es **ácida**, y las enzimas que aportan las abejas producen pequeñas cantidades de peróxido de hidrógeno. Los tres juntos —poca agua, acidez y peróxido— hacen un ambiente hostil para bacterias y hongos.\n\nPor eso una miel bien sellada y bien conservada dura años sin refrigeración.\n\nLa miel cristaliza porque la **glucosa** tiende a formar cristales y la fructosa no. No es un defecto ni una señal de mala calidad: es un cambio físico.\n\nLa temperatura influye: **por debajo de 14 °C el proceso se acelera**. Por eso la nevera no es el mejor lugar para guardarla.\n\nSi cristaliza, se recupera con un baño maría suave. No conviene calentarla directamente ni llevarla a ebullición.\n\n- Recipiente **cerrado**, en un lugar **seco** y a **temperatura ambiente**.\n- No necesita nevera.\n- Evitar la humedad: la miel la absorbe del aire y, si supera el 18 % de agua, puede fermentar.\n- Consumir con utensilios limpios y secos."
+              }
+            }
+          ]
+        },
+        "id": "8f417ad0-88ce-472e-a1a4-4ffe1471253b",
+        "latencyMs": 1574,
+        "namedScores": {},
+        "prompt": {
+          "raw": "¿Por qué no se echa a perder la miel?",
+          "label": "{{query}}",
+          "config": {
+            "provider": {
+              "id": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+              "config": {
+                "showThinking": false,
+                "max_tokens": 4096
+              }
+            },
+            "transform": "return JSON.parse(output).answer\n  .replace(/^Hola[.,!]?\\s*/i, '')\n  .replace(/\\s*Hasta luego[.!]?$/i, '')\n"
+          }
+        },
+        "promptId": "8868fc514e5f7bd1a350480c5a825cd0f5b47b6c0c8da0ca62be71158f638c23",
+        "promptIdx": 0,
+        "provider": {
+          "id": "exec:uv run python -m mini_rag.qa.trace",
+          "label": ""
+        },
+        "response": {
+          "output": "La miel no se echa porque su contenido de agua está por debajo del 18 %, lo que impide el crecimiento de microorganismos, y además es ácida y contiene peróxido de hidrógeno generado por enzimas de las abejas, creando un ambiente hostil para bacterias y hongos."
+        },
+        "score": 1,
+        "success": true,
+        "testCase": {
+          "vars": {
+            "query": "¿Por qué no se echa a perder la miel?"
+          },
+          "assert": [
+            {
+              "type": "context-faithfulness",
+              "contextTransform": "JSON.parse(output).citations.map(c => c.text).join(\"\\n\\n\")",
+              "threshold": 0.4
+            }
+          ],
+          "options": {
+            "provider": {
+              "id": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+              "config": {
+                "showThinking": false,
+                "max_tokens": 4096
+              }
+            },
+            "transform": "return JSON.parse(output).answer\n  .replace(/^Hola[.,!]?\\s*/i, '')\n  .replace(/\\s*Hasta luego[.!]?$/i, '')\n"
+          },
+          "metadata": {}
+        },
+        "testIdx": 0,
+        "tokenUsage": {
+          "prompt": 0,
+          "completion": 0,
+          "cached": 0,
+          "total": 0,
+          "numRequests": 1,
+          "completionDetails": {
+            "reasoning": 0,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "assertions": {
+            "total": 2918,
+            "prompt": 1136,
+            "completion": 1782,
+            "cached": 0,
+            "numRequests": 2,
+            "completionDetails": {
+              "reasoning": 1373,
+              "acceptedPrediction": 0,
+              "rejectedPrediction": 0,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            }
+          }
+        },
+        "vars": {
+          "query": "¿Por qué no se echa a perder la miel?"
+        },
+        "metadata": {
+          "_promptfooFileMetadata": {}
+        },
+        "failureReason": 0
+      }
+    ],
+    "stats": {
+      "successes": 1,
+      "failures": 0,
+      "errors": 0,
+      "tokenUsage": {
+        "prompt": 0,
+        "completion": 0,
+        "cached": 0,
+        "total": 0,
+        "numRequests": 1,
+        "completionDetails": {
+          "reasoning": 0,
+          "acceptedPrediction": 0,
+          "rejectedPrediction": 0,
+          "cacheReadInputTokens": 0,
+          "cacheCreationInputTokens": 0
+        },
+        "assertions": {
+          "total": 2918,
+          "prompt": 1136,
+          "completion": 1782,
+          "cached": 0,
+          "numRequests": 2,
+          "completionDetails": {
+            "reasoning": 1373,
+            "acceptedPrediction": 0,
+            "rejectedPrediction": 0,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          }
+        }
+      },
+      "durationMs": 43362,
+      "evaluationDurationMs": 43362
+    }
+  },
+  "config": {
+    "tags": {},
+    "prompts": [
+      "{{query}}"
+    ],
+    "providers": [
+      {
+        "id": "exec:uv run python -m mini_rag.qa.trace"
+      }
+    ],
+    "tests": [
+      {
+        "vars": {
+          "query": "¿Por qué no se echa a perder la miel?"
+        },
+        "assert": [
+          {
+            "type": "context-faithfulness",
+            "contextTransform": "JSON.parse(output).citations.map(c => c.text).join(\"\\n\\n\")",
+            "threshold": 0.4
+          }
+        ]
+      }
+    ],
+    "env": {},
+    "outputPath": [
+      "evals/results/rag.json"
+    ],
+    "extensions": [],
+    "metadata": {},
+    "evaluateOptions": {},
+    "defaultTest": {
+      "options": {
+        "provider": {
+          "id": "nvidia:nvidia/nemotron-3-ultra-550b-a55b",
+          "config": {
+            "showThinking": false,
+            "max_tokens": 4096
+          }
+        },
+        "transform": "return JSON.parse(output).answer\n  .replace(/^Hola[.,!]?\\s*/i, '')\n  .replace(/\\s*Hasta luego[.!]?$/i, '')\n"
+      },
+      "vars": {},
+      "assert": [],
+      "metadata": {}
+    },
+    "basePath": "/Users/cedaniel200/Documents/LT/mini-rag-t1"
+  },
+  "shareableUrl": null,
+  "metadata": {
+    "promptfooVersion": "0.127.0",
+    "nodeVersion": "v26.4.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "exportedAt": "2026-12-12T16:05:00.194Z",
+    "evaluationCreatedAt": "2026-12-12T16:04:16.754Z"
+  },
+  "vars": [
+    "query"
+  ],
+  "runtimeOptions": {
+    "eventSource": "cli",
+    "showProgressBar": true,
+    "repeat": 1,
+    "maxConcurrency": 4,
+    "cache": true
+  }
+}
