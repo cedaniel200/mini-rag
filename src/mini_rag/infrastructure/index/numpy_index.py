@@ -11,16 +11,42 @@ consulta pueden ser procesos distintos sin volver a vectorizar el documento.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from mini_rag.domain.models import Chunk, RetrievedChunk
+from mini_rag.domain.ports import ChunkIndex
 from mini_rag.infrastructure.index.codec import chunk_from_record, chunk_to_record
 
 _MATRIX_FILE = "matrix.npy"
 _CHUNKS_FILE = "chunks.json"
+DEFAULT_NUMPY_INDEX_DIR = "index"
+
+
+@dataclass(frozen=True, slots=True)
+class NumpyIndexConfig:
+    """Carpeta donde se guarda el índice numpy."""
+
+    path: Path
+
+    @classmethod
+    def from_env(cls) -> NumpyIndexConfig:
+        return cls(path=Path(os.getenv("MINI_RAG_INDEX_DIR", DEFAULT_NUMPY_INDEX_DIR)))
+
+    def fingerprint(self) -> str:
+        return "numpy"
+
+
+def config_from_env() -> NumpyIndexConfig:
+    return NumpyIndexConfig.from_env()
+
+
+def create_index(config: NumpyIndexConfig) -> ChunkIndex:
+    return NumpyIndex(config.path)
 
 
 class NumpyIndex:

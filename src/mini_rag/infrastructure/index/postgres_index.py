@@ -2,15 +2,74 @@
 
 from __future__ import annotations
 
+import hashlib
+import os
+import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 
-import psycopg
-from pgvector import Vector
-from psycopg import sql
-from psycopg.types.json import Jsonb
+try:
+    import psycopg
+    from pgvector import Vector
+    from pgvector.psycopg import register_vector
+    from psycopg import sql
+    from psycopg.types.json import Jsonb
+except ImportError as error:
+    raise ImportError(
+        "PostgreSQL no está instalado. Instálalo con `uv sync --extra postgres`."
+    ) from error
 
 from mini_rag.domain.models import Chunk, RetrievedChunk
+from mini_rag.domain.ports import ChunkIndex
 from mini_rag.infrastructure.index.codec import chunk_from_record, chunk_to_record
+
+DEFAULT_POSTGRES_TABLE = "mini_rag_chunks"
+_TABLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+@dataclass(frozen=True, slots=True)
+class PostgresVectorStoreConfig:
+    """Conexión a PostgreSQL con pgvector y tabla de fragmentos."""
+
+    url: str | None = None
+    table: str = DEFAULT_POSTGRES_TABLE
+
+    def __post_init__(self) -> None:
+        if not _TABLE_NAME.match(self.table):
+            raise ValueError("el nombre de la tabla de PostgreSQL no es válido")
+
+    @classmethod
+    def from_env(cls) -> PostgresVectorStoreConfig:
+        return cls(
+            url=_env("MINI_RAG_POSTGRES_URL") or None,
+            table=_env("MINI_RAG_POSTGRES_TABLE") or DEFAULT_POSTGRES_TABLE,
+        )
+
+    def fingerprint(self) -> str:
+        if not self.url:
+            return f"postgres:{self.table}"
+        digest = hashlib.sha256(self.url.encode()).hexdigest()[:12]
+        return f"postgres:{self.table}:{digest}"
+
+
+def config_from_env() -> PostgresVectorStoreConfig:
+    return PostgresVectorStoreConfig.from_env()
+
+
+def create_index(config: PostgresVectorStoreConfig) -> ChunkIndex:
+    if not config.url:
+        raise ValueError("MINI_RAG_POSTGRES_URL no está definida")
+    try:
+        connection = psycopg.connect(config.url, autocommit=True)
+        connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
+        register_vector(connection)
+    except psycopg.Error as error:
+        raise ValueError(f"no se pudo preparar PostgreSQL: {error}") from error
+    return PostgresIndex(connection, table=config.table)
+
+
+def _env(name: str) -> str:
+    return os.getenv(name, "").strip()
 
 
 class PostgresIndex:

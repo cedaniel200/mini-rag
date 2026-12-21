@@ -106,13 +106,18 @@ MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
 It needs the `vector` extension in the database: the adapter runs
 `CREATE EXTENSION IF NOT EXISTS vector` and recreates the table on `replace`.
 
-All three implement the `ChunkIndex` port (`replace` and `search`). The manifest
+All three implement the `ChunkIndex` port (`replace` and `search`) and each lives
+in its own module (`numpy_index.py`, `qdrant_index.py`, `postgres_index.py`) with
+its config and adapter; `registry.py` imports them lazily. The manifest
 (`MINI_RAG_MANIFEST_DIR/manifest.json`) records the vector store in
-`ingestion_pipeline`: switching stores requires re-ingesting. To add another one
-(for example Milvus): implement `ChunkIndex` under `infrastructure/index/`, add
-its config and a branch in `build_vector_store`, and add it to the contract tests
-(`tests/infrastructure/test_chunk_index_contract.py`). The domain and use cases
-do not change.
+`ingestion_pipeline`: switching stores requires re-ingesting.
+
+To add another one (for example Milvus): create a module under
+`infrastructure/index/` exposing `config_from_env()` and `create_index(config)`
+with its config and adapter, add its entry to
+`infrastructure/index/registry.py`, and add it to the contract tests
+(`tests/infrastructure/test_chunk_index_contract.py`). To remove a store, delete
+its module and its registry entry. The domain and use cases do not change.
 
 ## Usage
 
@@ -209,10 +214,12 @@ traces/               # traces from the internal surface; not committed
 
 - **Interchangeable vector store**: `ChunkIndex` (`replace`/`search`) has three
   implementations: `NumpyIndex` (default, no services), `QdrantIndex` and
-  `PostgresIndex` with `pgvector` (optional). `MINI_RAG_VECTOR_STORE` selects the
-  store and it is recorded in `ingestion_pipeline`; switching it requires
-  re-ingesting. Adding another one (e.g. Milvus) is a new adapter and a factory
-  branch; contract tests run against all of them.
+  `PostgresIndex` with `pgvector` (optional). Each lives with its config and
+  adapter in its own module and is registered in `index/registry.py` with lazy
+  imports. `MINI_RAG_VECTOR_STORE` selects the store and it is recorded in
+  `ingestion_pipeline`; switching it requires re-ingesting. Adding another one
+  (e.g. Milvus) is a new module + a registry entry; removing one is deleting the
+  module and the entry. Contract tests run against all of them.
 - **A profile per provider and per capability**: chat and embeddings are
   configured separately (provider, key, URL and model). The differences between
   OpenAI-compatible APIs (base URL, extra payload fields) live in
