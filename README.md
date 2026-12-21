@@ -145,6 +145,35 @@ Secciones consultadas: Composición
 Si no hay índice o el documento cambió desde la última ingesta, `ask` lo detecta
 y pide ejecutar `ingest` antes de responder.
 
+## Endpoint HTTP
+
+El endpoint HTTP es opcional y está separado de la CLI:
+
+```bash
+uv sync --extra http       # ya está con `uv sync --all-extras`
+uv run mini-rag-http       # o: uv run python -m mini_rag.http
+```
+
+Variables: `MINI_RAG_HTTP_HOST` (por defecto `127.0.0.1`) y
+`MINI_RAG_HTTP_PORT` (por defecto `8000`).
+
+- `POST /ask` con `{"question": "..."}` → `{"answer": "...", "citations": [...]}`.
+- `POST /chat` con el mismo cuerpo → SSE: `event: citations`, `event: token`
+  (un fragmento de texto por evento), `event: done`; si falla a mitad,
+  `event: error`.
+- `GET /health` → `{"status": "ok"}`.
+
+La CLI (`cli.py`, `app.py`) y el HTTP (`http/`) son adaptadores de entrada
+separados: ambos llaman a los mismos casos de uso y `wiring.py`. Para quitar uno:
+
+- **Quitar HTTP**: borra `src/mini_rag/http/`, el extra `http`, el script
+  `mini-rag-http` y `tests/http/`.
+- **Quitar CLI**: borra `cli.py`, `app.py`, el script `mini-rag` y sus tests; el
+  endpoint sigue funcionando.
+
+`mini_rag.qa` es una superficie interna común (no depende de CLI ni HTTP); se
+puede conservar o borrar aparte según el fork.
+
 ## Automatización (interno)
 
 Para el pipeline de evaluación —el eval que corre en CI— y para inspeccionar el
@@ -210,6 +239,7 @@ src/mini_rag/
 ├── domain/           # modelos y puertos, sin dependencias
 ├── application/      # casos de uso: ingesta, recuperación y consulta
 ├── infrastructure/   # proveedores de modelos, índices, lectura de archivos
+├── http/             # endpoint HTTP opcional (FastAPI)
 └── qa/               # comandos internos: traza y recuperación
 docs/                 # ejemplo visual de la CLI
 scripts/              # prepara la rama de práctica
@@ -229,6 +259,9 @@ traces/               # trazas de la superficie interna; no se versiona
   `ingestion_pipeline`; cambiarlo obliga a reingestar. Añadir otro (p. ej.
   Milvus) es un módulo nuevo + una entrada en el registro; quitarlo es borrar
   módulo y entrada. Las pruebas de contrato se ejecutan contra todos.
+- **CLI y HTTP separados**: son adaptadores de entrada sobre los mismos casos
+de uso; `mini_rag.qa` es interno y común. Cada uno se puede quitar sin tocar el
+núcleo.
 - **Proveedor por perfil, por capacidad y enchufable**: chat y embeddings se
   configuran por separado (proveedor, clave, URL y modelo). Cada proveedor vive
   con sus perfiles y adaptador en su módulo (`infrastructure/providers/nvidia.py`)
@@ -328,6 +361,8 @@ así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
 - Los identificadores de modelo caducan: un 410 con «end of life» significa
   elegir otro en el catálogo de la cuenta.
 - El prompt está en español y asume documentos en español.
+- El endpoint HTTP no tiene autenticación: expónlo solo en local o detrás de un
+  proxy.
 
 ## Licencia
 
