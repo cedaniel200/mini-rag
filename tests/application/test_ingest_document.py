@@ -126,7 +126,7 @@ def test_uses_the_configured_chunker():
         index,
         manifest,
         EMBEDDING,
-        (PipelineStep(name="chunker", fingerprint=chunker.fingerprint()),),
+        (IngestionStep(name="chunker", fingerprint=chunker.fingerprint()),),
     )
 
     count = app()
