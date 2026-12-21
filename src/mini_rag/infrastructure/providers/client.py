@@ -1,8 +1,8 @@
 """Clientes para APIs compatibles con la de OpenAI.
 
 Uno por puerto: ``OpenAIChatClient`` implementa ``LanguageModel`` y
-``OpenAIEmbeddingClient`` implementa ``Embedder``. Los caprichos de cada
-proveedor (URL base y campos extra del payload) vienen del perfil, no de aquí.
+``OpenAIEmbeddingClient`` implementa ``Embedder``. Lo específico de cada
+proveedor (URL base y campos extra del payload) viene del perfil, no de aquí.
 """
 
 from __future__ import annotations
