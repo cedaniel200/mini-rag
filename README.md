@@ -8,7 +8,7 @@
 [English](README.en.md)
 
 Un RAG pequeño y legible: responde preguntas sobre uno o varios documentos
-Markdown usando solo esos documentos.
+(Markdown, texto plano o PDF) usando solo esos documentos.
 
 ## Qué hace
 
@@ -18,7 +18,8 @@ documentos, lo dice.
 
 ## Cómo funciona
 
-1. **Trocear**: cada documento se parte por secciones (`##`).
+1. **Trocear**: cada documento se divide en secciones: `##` en Markdown,
+   párrafos en texto plano y páginas en PDF.
 2. **Vectorizar**: cada sección se convierte en un vector y se guarda en disco.
 3. **Responder**: la pregunta se vectoriza, se buscan las secciones más parecidas
    y el modelo responde con ellas como única fuente.
@@ -130,8 +131,8 @@ estos comandos.
 ## Cambiar los documentos
 
 1. Reemplaza o agrega archivos. `MINI_RAG_DOCUMENT` admite una ruta, varias
-   separadas por coma o una carpeta con archivos Markdown (`.md`) de primer
-   nivel, en orden de nombre. Los documentos no pueden compartir nombre.
+   separadas por coma o una carpeta con archivos `.md`, `.txt` y `.pdf` de
+   primer nivel, en orden de nombre. Los documentos no pueden compartir nombre.
 2. Si cambias las rutas, ajusta `MINI_RAG_DOCUMENT` en `.env`.
 3. Ejecuta `uv run python app.py ingest`.
 
@@ -176,6 +177,10 @@ traces/               # trazas de la superficie interna; no se versiona
   y `embedding` (proveedor, modelo y dimensión). Si cambia el documento o el
   modelo de embeddings, `ingest` reindexa y `ask` lo detecta antes de
   responder.
+- **Tres formatos por fuente**: Markdown (secciones `##`), texto plano
+  (párrafos) y PDF (una sección por página). Cada formato es un
+  `DocumentSource`; agregar otro es un adaptador nuevo. PDF usa `pypdf` (Python
+  puro, sin dependencias del sistema); los PDF escaneados sin texto no se leen.
 - **Modelo de chat sin razonamiento**: Nemotron 3.5 Super puede razonar antes
   de responder; el perfil de NVIDIA lo apaga con
   `chat_template_kwargs.enable_thinking=false` para que la respuesta sea
@@ -229,10 +234,12 @@ así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
 - Una carpeta en `MINI_RAG_DOCUMENT` no se recorre en profundidad: solo sus
   archivos directos.
 - Sin secciones `##`, un documento entero se indexa como un solo fragmento.
+- Los PDF escaneados (solo imagen) no tienen texto extraíble: necesitan OCR
+  antes de indexarlos.
 - Sin conversación: cada pregunta es independiente.
 - Los identificadores de modelo caducan: un 410 con «end of life» significa
   elegir otro en el catálogo de la cuenta.
-- El prompt está en español y asume un documento en español.
+- El prompt está en español y asume documentos en español.
 
 ## Licencia
 

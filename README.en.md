@@ -7,8 +7,8 @@
 
 [Español](README.md)
 
-A small, readable RAG: answers questions about one or more Markdown documents
-using only those documents.
+A small, readable RAG: answers questions about one or more documents
+(Markdown, plain text or PDF) using only those documents.
 
 ## What it does
 
@@ -18,7 +18,8 @@ it says so.
 
 ## How it works
 
-1. **Split**: each document is divided by sections (`##`).
+1. **Split**: each document is divided into sections: `##` in Markdown,
+   paragraphs in plain text and pages in PDF.
 2. **Embed**: each section becomes a vector and is stored on disk.
 3. **Answer**: the question is embedded, the closest sections are retrieved and
    the model answers with them as the only source.
@@ -130,8 +131,8 @@ get these commands.
 ## Changing the documents
 
 1. Replace or add files. `MINI_RAG_DOCUMENT` accepts one path, several separated
-   by commas, or a folder with top-level Markdown (`.md`) files, sorted by name.
-   Documents cannot share a name.
+   by commas, or a folder with top-level `.md`, `.txt` and `.pdf` files, sorted
+   by name. Documents cannot share a name.
 2. If the paths change, update `MINI_RAG_DOCUMENT` in `.env`.
 3. Run `uv run python app.py ingest`.
 
@@ -176,6 +177,10 @@ traces/               # traces from the internal surface; not committed
   and `embedding` (provider, model and dimension). If the document or the
   embedding model changes, `ingest` reindexes and `ask` detects it before
   answering.
+- **Three formats, one source each**: Markdown (`##` sections), plain text
+  (paragraphs) and PDF (one section per page). Each format is a
+  `DocumentSource`; adding another one is a new adapter. PDF uses `pypdf` (pure
+  Python, no system dependencies); scanned PDFs without text are not read.
 - **Chat model without reasoning**: Nemotron 3.5 Super can reason before
   answering; the NVIDIA profile disables it with
   `chat_template_kwargs.enable_thinking=false` so the reply is direct and keeps
@@ -231,10 +236,12 @@ repository, so it just removes `evals/` and renames the workflow, without a bran
 - A folder in `MINI_RAG_DOCUMENT` is not scanned recursively: only its direct
   files.
 - Without `##` sections, a whole document is indexed as a single chunk.
+- Scanned PDFs (images only) have no extractable text: they need OCR before
+  indexing.
 - No conversation: every question is independent.
 - Model identifiers expire: a 410 with "end of life" means choosing another
   one from the account catalog.
-- The prompt is in Spanish and assumes a Spanish document.
+- The prompt is in Spanish and assumes Spanish documents.
 
 ## License
 
