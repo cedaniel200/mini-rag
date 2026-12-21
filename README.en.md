@@ -47,14 +47,24 @@ available variables.
 
 ## Providers
 
-The client talks to any OpenAI-compatible API (chat and embeddings). The
-provider is chosen with `MINI_RAG_PROVIDER`; today there is one profile,
-`nvidia`, which sets the base URL, default models and the extra payload fields
-NVIDIA needs. `MINI_RAG_API_KEY` holds the key (`NVIDIA_API_KEY` is accepted as
-an alias) and `MINI_RAG_BASE_URL` overrides the URL.
+The client talks to OpenAI-compatible APIs (chat and embeddings). Chat and
+embeddings are configured separately, so they may use different providers,
+keys, URLs and models:
 
-Adding a provider means adding a profile in
-`infrastructure/providers/profile.py`; the client does not change.
+- **Chat**: `MINI_RAG_CHAT_PROVIDER` (default `nvidia`),
+  `MINI_RAG_CHAT_API_KEY`, `MINI_RAG_CHAT_MODEL` and `MINI_RAG_CHAT_BASE_URL`.
+- **Embeddings**: `MINI_RAG_EMBEDDING_PROVIDER`,
+  `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` and
+  `MINI_RAG_EMBEDDING_BASE_URL`.
+
+If both use the same key, `MINI_RAG_API_KEY` serves both; `NVIDIA_API_KEY` is
+accepted as an alias in the NVIDIA profile. Default URLs and models come from
+the profile: today there is one, `nvidia`.
+
+Adding an OpenAI-compatible provider means adding a profile in
+`infrastructure/providers/profile.py`; the client does not change. A provider
+with its own API (not OpenAI-compatible) would be a new adapter for the
+matching capability (chat or embeddings).
 
 ## Usage
 
@@ -147,10 +157,11 @@ traces/               # traces from the internal surface; not committed
 - **numpy in memory** instead of a vector database. The document is small and
   this keeps the ranking readable in code. A lightweight vector database is the
   pending improvement.
-- **A profile per provider**: the differences between OpenAI-compatible APIs
-  (base URL, extra payload fields) live in
-  `infrastructure/providers/profile.py`. The client knows no providers; adding
-  one is adding a profile.
+- **A profile per provider and per capability**: chat and embeddings are
+  configured separately (provider, key, URL and model). The differences between
+  OpenAI-compatible APIs (base URL, extra payload fields) live in
+  `infrastructure/providers/profile.py`; adding a compatible provider is adding
+  a profile, and one with its own API is an adapter for that capability.
 - **Ports and adapters**: the use case knows neither the provider nor the
   model. Switching model or provider is changing configuration and a profile.
 - **Ingestion separated from query**: `ingest` embeds and saves; `ask` loads the

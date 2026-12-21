@@ -1,7 +1,8 @@
-"""Configuración del cliente de modelos, leída del entorno.
+"""Configuración de los modelos, leída del entorno.
 
-Las variables son genéricas; lo específico de cada proveedor (URL base,
-modelos por defecto, campos extra) vive en su perfil.
+Las variables son genéricas y van separadas por capacidad: el chat y los
+embeddings pueden usar proveedores, claves, URLs y modelos distintos. Lo
+específico de cada proveedor vive en su perfil.
 """
 
 from __future__ import annotations
@@ -9,59 +10,89 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from mini_rag.infrastructure.providers.profile import ProviderProfile, get_profile
+from mini_rag.infrastructure.providers.profile import (
+    ProviderProfile,
+    get_chat_profile,
+    get_embedding_profile,
+)
 
 DEFAULT_PROVIDER = "nvidia"
 DEFAULT_TEMPERATURE = 1.0
 DEFAULT_TOP_P = 0.95
+SHARED_API_KEY_ENV = "MINI_RAG_API_KEY"
 
 
 @dataclass(frozen=True, slots=True)
-class ClientConfig:
-    """Valores que necesita el cliente para hablar con el proveedor."""
+class ChatConfig:
+    """Lo que necesita el cliente de chat."""
 
     provider: ProviderProfile
     api_key: str
     base_url: str
-    chat_model: str
-    embedding_model: str
+    model: str
     temperature: float
     top_p: float
 
     @classmethod
-    def from_env(cls) -> ClientConfig:
-        provider = _provider()
-        api_key = _api_key(provider).strip()
+    def from_env(cls) -> ChatConfig:
+        provider = get_chat_profile(_env("MINI_RAG_CHAT_PROVIDER", DEFAULT_PROVIDER))
+        api_key = _api_key(provider, "MINI_RAG_CHAT_API_KEY")
         if not api_key:
             raise ValueError(
-                "MINI_RAG_API_KEY no está definida. Copia .env.example a .env y completa el valor."
+                "MINI_RAG_CHAT_API_KEY no está definida. "
+                "Copia .env.example a .env y completa el valor."
             )
         return cls(
             provider=provider,
             api_key=api_key,
-            base_url=_env("MINI_RAG_BASE_URL", provider.base_url).rstrip("/"),
-            chat_model=cls.chat_model_from_env(),
-            embedding_model=_env("MINI_RAG_EMBEDDING_MODEL", provider.embedding_model),
+            base_url=_env("MINI_RAG_CHAT_BASE_URL", provider.base_url).rstrip("/"),
+            model=cls.model_from_env(),
             temperature=float(_env("MINI_RAG_TEMPERATURE", str(DEFAULT_TEMPERATURE))),
             top_p=float(_env("MINI_RAG_TOP_P", str(DEFAULT_TOP_P))),
         )
 
     @classmethod
-    def chat_model_from_env(cls) -> str:
+    def model_from_env(cls) -> str:
         """Devuelve el modelo de chat configurado, sin exigir la clave."""
-        return _env("MINI_RAG_MODEL", _provider().chat_model)
+        provider = get_chat_profile(_env("MINI_RAG_CHAT_PROVIDER", DEFAULT_PROVIDER))
+        legacy = _env("MINI_RAG_MODEL", "")
+        return _env("MINI_RAG_CHAT_MODEL", legacy or provider.default_model)
 
 
-def _provider() -> ProviderProfile:
-    return get_profile(_env("MINI_RAG_PROVIDER", DEFAULT_PROVIDER))
+@dataclass(frozen=True, slots=True)
+class EmbeddingConfig:
+    """Lo que necesita el cliente de embeddings."""
+
+    provider: ProviderProfile
+    api_key: str
+    base_url: str
+    model: str
+
+    @classmethod
+    def from_env(cls) -> EmbeddingConfig:
+        provider = get_embedding_profile(_env("MINI_RAG_EMBEDDING_PROVIDER", DEFAULT_PROVIDER))
+        api_key = _api_key(provider, "MINI_RAG_EMBEDDING_API_KEY")
+        if not api_key:
+            raise ValueError(
+                "MINI_RAG_EMBEDDING_API_KEY no está definida. "
+                "Copia .env.example a .env y completa el valor."
+            )
+        return cls(
+            provider=provider,
+            api_key=api_key,
+            base_url=_env("MINI_RAG_EMBEDDING_BASE_URL", provider.base_url).rstrip("/"),
+            model=_env("MINI_RAG_EMBEDDING_MODEL", provider.default_model),
+        )
 
 
-def _api_key(provider: ProviderProfile) -> str:
-    generic = os.getenv("MINI_RAG_API_KEY", "")
-    if generic.strip():
-        return generic
-    if provider.legacy_api_key_env:
-        return os.getenv(provider.legacy_api_key_env, "")
+def _api_key(provider: ProviderProfile, specific_env: str) -> str:
+    """Clave de la capacidad: la suya, la compartida o el alias del perfil."""
+    for name in (specific_env, SHARED_API_KEY_ENV, provider.legacy_api_key_env):
+        if not name:
+            continue
+        value = os.getenv(name, "").strip()
+        if value:
+            return value
     return ""
 
 

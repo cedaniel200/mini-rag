@@ -47,14 +47,24 @@ variables disponibles.
 
 ## Proveedores
 
-El cliente habla con cualquier API compatible con OpenAI (chat y embeddings).
-El proveedor se elige con `MINI_RAG_PROVIDER`; hoy existe el perfil `nvidia`,
-que fija la URL base, los modelos por defecto y los campos extra que necesita.
-`MINI_RAG_API_KEY` lleva la clave (se acepta `NVIDIA_API_KEY` como alias) y
-`MINI_RAG_BASE_URL` sobrescribe la URL.
+El cliente habla con APIs compatibles con OpenAI (chat y embeddings). Chat y
+embeddings se configuran por separado, así que pueden usar proveedores, claves,
+URLs y modelos distintos:
 
-Agregar un proveedor es agregar un perfil en
-`infrastructure/providers/profile.py`; el cliente no cambia.
+- **Chat**: `MINI_RAG_CHAT_PROVIDER` (por defecto `nvidia`),
+  `MINI_RAG_CHAT_API_KEY`, `MINI_RAG_CHAT_MODEL` y `MINI_RAG_CHAT_BASE_URL`.
+- **Embeddings**: `MINI_RAG_EMBEDDING_PROVIDER`,
+  `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` y
+  `MINI_RAG_EMBEDDING_BASE_URL`.
+
+Si es la misma clave para los dos, `MINI_RAG_API_KEY` sirve para ambos;
+`NVIDIA_API_KEY` se acepta como alias en el perfil de NVIDIA. URLs y modelos
+por defecto salen del perfil: hoy existe el perfil `nvidia`.
+
+Agregar un proveedor compatible es agregar un perfil en
+`infrastructure/providers/profile.py`; el cliente no cambia. Un proveedor con
+API propia (no compatible con OpenAI) sería un adaptador nuevo para la capacidad
+que corresponda (chat o embeddings).
 
 ## Uso
 
@@ -147,10 +157,11 @@ traces/               # trazas de la superficie interna; no se versiona
 - **numpy en memoria** en lugar de una base vectorial. El documento es pequeño y
   así el ranking se entiende leyendo el código. Una base vectorial ligera es la
   mejora pendiente.
-- **Proveedor por perfil**: las diferencias entre APIs compatibles con OpenAI
-  (URL base, campos extra del payload) viven en
-  `infrastructure/providers/profile.py`. El cliente no conoce proveedores;
-  agregar uno es agregar un perfil.
+- **Proveedor por perfil y por capacidad**: chat y embeddings se configuran
+  por separado (proveedor, clave, URL y modelo). Las diferencias entre APIs
+  compatibles con OpenAI (URL base, campos extra) viven en
+  `infrastructure/providers/profile.py`; sumar un proveedor compatible es
+  agregar un perfil, y uno con API propia es un adaptador para la capacidad.
 - **Puertos y adaptadores**: el caso de uso no conoce al proveedor ni al
   modelo. Cambiar de modelo o de proveedor es cambiar configuración y perfil.
 - **Ingesta separada de la consulta**: `ingest` vectoriza y guarda; `ask` carga
