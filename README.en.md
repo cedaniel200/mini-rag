@@ -64,8 +64,7 @@ key, override it:
   `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` and
   `MINI_RAG_EMBEDDING_BASE_URL`.
 
-The profile only provides the defaults: these variables override them without
-touching code.
+The profile only provides the defaults: these variables override them.
 
 Each provider lives in its own module under `infrastructure/providers/` (today
 `nvidia.py`) with its profiles (`CHAT_PROFILE` and/or `EMBEDDING_PROFILE`) and

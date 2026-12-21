@@ -64,8 +64,7 @@ sobrescribe:
   `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` y
   `MINI_RAG_EMBEDDING_BASE_URL`.
 
-El perfil solo aporta los valores por defecto: estas variables los sobrescriben
-sin tocar código.
+El perfil solo aporta los valores por defecto: estas variables los sobrescriben.
 
 Cada proveedor vive en su módulo en `infrastructure/providers/` (hoy
 `nvidia.py`) con sus perfiles (`CHAT_PROFILE` y/o `EMBEDDING_PROFILE`) y sus
