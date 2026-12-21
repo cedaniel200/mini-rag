@@ -60,7 +60,7 @@ EMBEDDING = EmbeddingIdentity(provider="nvidia", model="nvidia/embed")
 
 
 def _chunk(source="doc.md", section="Uno", text="Texto uno.") -> Chunk:
-    return Chunk(source=source, section=section, text=text)
+    return Chunk.from_text(source=source, section=section, text=text)
 
 
 def _record(documents, embedding=EMBEDDING) -> IndexRecord:

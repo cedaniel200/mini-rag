@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 from mini_rag.domain.models import Answer, Citation
 
-SCHEMA = 1
+SCHEMA = 2
 _SCORE_DECIMALS = 6
 
 
@@ -18,8 +18,19 @@ def citation_payload(citation: Citation) -> dict[str, object]:
     """Devuelve los datos de una cita tal como viajan en el JSON."""
     return {
         "id": citation.chunk_id,
+        "source": citation.source,
         "section": citation.section,
+        "page": citation.page,
         "text": citation.text,
+        "media": [
+            {
+                "kind": media.kind,
+                "mime_type": media.mime_type,
+                "digest": media.digest,
+                "name": media.name,
+            }
+            for media in citation.media
+        ],
         "score": round(citation.score, _SCORE_DECIMALS),
     }
 

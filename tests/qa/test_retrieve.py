@@ -6,7 +6,9 @@ from mini_rag.qa import retrieve
 
 
 def test_prints_only_the_citations(monkeypatch, capsys):
-    citation = Citation(chunk_id="a1b2", section="Composición", text="18 %", score=0.9)
+    citation = Citation(
+        chunk_id="a1b2", source="doc.md", section="Composición", text="18 %", score=0.9
+    )
     monkeypatch.setattr(retrieve, "build_freshness_check", lambda settings: lambda: None)
     monkeypatch.setattr(retrieve, "build_retrieve", lambda settings: lambda question: (citation,))
 

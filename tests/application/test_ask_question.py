@@ -22,7 +22,11 @@ class FakeModel:
 def _build(top_k: int = 1) -> tuple[AskQuestion, FakeModel]:
     index = NumpyIndex()
     index.replace(
-        [Chunk(source="doc.md", section="Composición", text="La miel tiene 18 % de agua.")],
+        [
+            Chunk.from_text(
+                source="doc.md", section="Composición", text="La miel tiene 18 % de agua."
+            )
+        ],
         [[1.0, 0.0]],
     )
     model = FakeModel()
@@ -40,7 +44,9 @@ def test_returns_the_answer_with_its_citations():
     assert citation.text == "La miel tiene 18 % de agua."
     assert (
         citation.chunk_id
-        == Chunk(source="doc.md", section="Composición", text="La miel tiene 18 % de agua.").id
+        == Chunk.from_text(
+            source="doc.md", section="Composición", text="La miel tiene 18 % de agua."
+        ).id
     )
     assert citation.score == pytest.approx(1.0)
 
@@ -49,8 +55,8 @@ def test_orders_the_citations_by_similarity():
     index = NumpyIndex()
     index.replace(
         [
-            Chunk(source="doc.md", section="Composición", text="18 % de agua."),
-            Chunk(source="doc.md", section="Datos", text="320 variedades."),
+            Chunk.from_text(source="doc.md", section="Composición", text="18 % de agua."),
+            Chunk.from_text(source="doc.md", section="Datos", text="320 variedades."),
         ],
         [[1.0, 0.0], [0.0, 1.0]],
     )

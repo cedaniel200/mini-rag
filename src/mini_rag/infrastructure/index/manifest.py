@@ -8,6 +8,7 @@ from pathlib import Path
 from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument, IndexRecord
 
 _MANIFEST_FILE = "manifest.json"
+SCHEMA = 2
 
 
 class JsonManifest:
@@ -28,6 +29,7 @@ class JsonManifest:
     def save(self, record: IndexRecord) -> None:
         self._file.parent.mkdir(parents=True, exist_ok=True)
         payload = {
+            "schema": SCHEMA,
             "embedding": {
                 "provider": record.embedding.provider,
                 "model": record.embedding.model,
@@ -45,6 +47,8 @@ def _record_from(data: object) -> IndexRecord:
     """Convierte el JSON guardado; falla si es un manifiesto antiguo o roto."""
     if not isinstance(data, dict):
         raise ValueError("el manifiesto no es un objeto")
+    if data.get("schema") != SCHEMA:
+        raise ValueError("el manifiesto es de otro esquema")
     embedding = data["embedding"]
     documents = data["documents"]
     if not isinstance(embedding, dict) or not isinstance(documents, list):

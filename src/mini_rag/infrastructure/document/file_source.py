@@ -55,7 +55,14 @@ class PdfFileSource(_LocalFileSource):
         for number, page in enumerate(reader.pages, start=1):
             text = (page.extract_text() or "").strip()
             if text:
-                chunks.append(Chunk(source=self.name(), section=f"Página {number}", text=text))
+                chunks.append(
+                    Chunk.from_text(
+                        source=self.name(),
+                        section=f"Página {number}",
+                        text=text,
+                        page=number,
+                    )
+                )
         return chunks
 
 

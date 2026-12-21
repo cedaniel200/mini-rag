@@ -19,8 +19,8 @@ def split_plain_text(text: str, source: str) -> list[Chunk]:
     if not paragraphs:
         return []
     if len(paragraphs) == 1:
-        return [Chunk(source=source, section="Documento", text=paragraphs[0])]
+        return [Chunk.from_text(source=source, section="Documento", text=paragraphs[0])]
     return [
-        Chunk(source=source, section=f"Párrafo {number}", text=paragraph)
+        Chunk.from_text(source=source, section=f"Párrafo {number}", text=paragraph)
         for number, paragraph in enumerate(paragraphs, start=1)
     ]

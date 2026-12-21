@@ -32,6 +32,7 @@ def test_writes_documents_and_embedding(tmp_path: Path):
 
     data = json.loads((tmp_path / "index" / "manifest.json").read_text(encoding="utf-8"))
     assert data == {
+        "schema": 2,
         "embedding": {"provider": "nvidia", "model": "nvidia/embed", "dimension": 1024},
         "documents": [{"source": "documento.md", "digest": "hash-1"}],
     }
@@ -49,5 +50,15 @@ def test_treats_a_broken_manifest_as_missing(tmp_path: Path):
     folder = tmp_path / "index"
     folder.mkdir()
     (folder / "manifest.json").write_text("{", encoding="utf-8")
+
+    assert JsonManifest(folder).load() is None
+
+
+def test_treats_a_manifest_from_another_schema_as_missing(tmp_path: Path):
+    folder = tmp_path / "index"
+    folder.mkdir()
+    (folder / "manifest.json").write_text(
+        '{"schema": 1, "embedding": {}, "documents": []}', encoding="utf-8"
+    )
 
     assert JsonManifest(folder).load() is None

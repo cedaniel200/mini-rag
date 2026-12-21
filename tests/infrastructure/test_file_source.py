@@ -99,6 +99,7 @@ def test_pdf_source_extracts_one_chunk_per_page_with_text(tmp_path: Path):
     chunks = PdfFileSource(document).load()
 
     assert [chunk.section for chunk in chunks] == ["Página 1", "Página 3"]
+    assert [chunk.page for chunk in chunks] == [1, 3]
     assert "Hola" in chunks[0].text
     assert "Mundo" in chunks[1].text
     assert all(chunk.source == "informe.pdf" for chunk in chunks)
