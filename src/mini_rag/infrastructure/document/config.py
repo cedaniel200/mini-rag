@@ -1,7 +1,7 @@
 """Configuración de las fuentes de documentos.
 
 ``MINI_RAG_DOCUMENT`` admite una ruta, varias separadas por coma o una carpeta
-con archivos Markdown.
+con archivos Markdown, de texto plano o PDF.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_DOCUMENT = "documento.md"
-SUPPORTED_SUFFIXES = (".markdown", ".md")
+SUPPORTED_SUFFIXES = (".markdown", ".md", ".pdf", ".txt")
 
 
 @dataclass(frozen=True, slots=True)

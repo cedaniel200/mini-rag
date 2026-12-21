@@ -37,16 +37,17 @@ def test_document_accepts_comma_separated_paths(monkeypatch):
     assert DocumentSourceConfig.from_env().paths == (Path("documento.md"), Path("notas.md"))
 
 
-def test_document_expands_a_folder_with_markdown_files(monkeypatch, tmp_path: Path):
-    (tmp_path / "b.markdown").write_text("B", encoding="utf-8")
+def test_document_expands_a_folder_with_supported_files(monkeypatch, tmp_path: Path):
+    (tmp_path / "b.txt").write_text("B", encoding="utf-8")
     (tmp_path / "a.md").write_text("A", encoding="utf-8")
+    (tmp_path / "c.pdf").write_bytes(b"%PDF-1.4\n")
     (tmp_path / "ignorado.csv").write_text("C", encoding="utf-8")
     (tmp_path / "subcarpeta").mkdir()
     monkeypatch.setenv("MINI_RAG_DOCUMENT", str(tmp_path))
 
     paths = DocumentSourceConfig.from_env().paths
 
-    assert [path.name for path in paths] == ["a.md", "b.markdown"]
+    assert [path.name for path in paths] == ["a.md", "b.txt", "c.pdf"]
 
 
 def test_document_rejects_an_empty_value(monkeypatch):
