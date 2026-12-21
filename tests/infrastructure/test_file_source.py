@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from mini_rag.infrastructure.document.file_source import MarkdownFileSource
+import pytest
+
+from mini_rag.infrastructure.document.file_source import MarkdownFileSource, file_source_for
 
 
 def test_loads_the_chunks_of_a_file(tmp_path: Path):
@@ -29,3 +31,15 @@ def test_digest_is_stable_and_changes_with_the_content(tmp_path: Path):
     document.write_text("## Uno\nTexto uno.\n\n## Dos\nTexto dos.\n", encoding="utf-8")
 
     assert source.digest() != first
+
+
+def test_picks_the_markdown_source_by_suffix(tmp_path: Path):
+    for name in ("a.md", "b.markdown"):
+        path = tmp_path / name
+        path.write_text("## Uno\nTexto.\n", encoding="utf-8")
+        assert isinstance(file_source_for(path), MarkdownFileSource)
+
+
+def test_rejects_an_unsupported_format():
+    with pytest.raises(ValueError, match="formato no soportado"):
+        file_source_for(Path("datos.csv"))

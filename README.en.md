@@ -7,24 +7,24 @@
 
 [Español](README.md)
 
-A small, readable RAG: answers questions about a Markdown document using only
-that document.
+A small, readable RAG: answers questions about one or more Markdown documents
+using only those documents.
 
 ## What it does
 
-It takes a question, finds the most similar sections of the document and asks
-the model for an answer built from them. If the answer is not in the document,
+It takes a question, finds the most similar sections of the documents and asks
+the model for an answer built from them. If the answer is not in the documents,
 it says so.
 
 ## How it works
 
-1. **Split**: the document is divided by sections (`##`).
+1. **Split**: each document is divided by sections (`##`).
 2. **Embed**: each section becomes a vector and is stored on disk.
 3. **Answer**: the question is embedded, the closest sections are retrieved and
    the model answers with them as the only source.
 
-Ingestion runs when the document changes. Queries load the stored index and do
-not embed the document again.
+Ingestion runs when any document or the embedding model changes. Queries load
+the stored index and do not embed the documents again.
 
 ## Requirements
 
@@ -127,14 +127,16 @@ the chunks, without calling the chat model.
 The published wheel excludes `mini_rag.qa`: whoever installs the product does not
 get these commands.
 
-## Changing the document
+## Changing the documents
 
-1. Replace `documento.md` with the new one, using `##` sections.
-2. If the name changes, update `MINI_RAG_DOCUMENT` in `.env`.
+1. Replace or add files. `MINI_RAG_DOCUMENT` accepts one path, several separated
+   by commas, or a folder with top-level Markdown (`.md`) files, sorted by name.
+   Documents cannot share a name.
+2. If the paths change, update `MINI_RAG_DOCUMENT` in `.env`.
 3. Run `uv run python app.py ingest`.
 
-`ask` fails until ingestion runs: the stored index belongs to the previous
-document or to another embedding model.
+`ask` fails until ingestion runs: the stored index belongs to other documents or
+to another embedding model.
 
 ## Layout
 
@@ -226,8 +228,9 @@ repository, so it just removes `evals/` and renames the workflow, without a bran
 
 ## Limitations
 
-- A single document.
-- Without `##` sections, the whole document is indexed as a single chunk.
+- A folder in `MINI_RAG_DOCUMENT` is not scanned recursively: only its direct
+  files.
+- Without `##` sections, a whole document is indexed as a single chunk.
 - No conversation: every question is independent.
 - Model identifiers expire: a 410 with "end of life" means choosing another
   one from the account catalog.

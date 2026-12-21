@@ -10,8 +10,9 @@ from mini_rag.application.ensure_fresh import EnsureIndexFresh
 from mini_rag.application.ingest_document import IngestDocument
 from mini_rag.application.retrieve_chunks import RetrieveChunks
 from mini_rag.domain.models import EmbeddingIdentity
-from mini_rag.infrastructure.document.config import MarkdownSourceConfig
-from mini_rag.infrastructure.document.file_source import MarkdownFileSource
+from mini_rag.domain.ports import DocumentSource
+from mini_rag.infrastructure.document.config import DocumentSourceConfig
+from mini_rag.infrastructure.document.file_source import file_source_for
 from mini_rag.infrastructure.index.config import NumpyIndexConfig
 from mini_rag.infrastructure.index.manifest import JsonManifest
 from mini_rag.infrastructure.index.numpy_index import NumpyIndex
@@ -24,11 +25,11 @@ from mini_rag.infrastructure.settings import Settings
 
 
 def build_ingest(settings: Settings) -> IngestDocument:
-    """Caso de uso que vectoriza el documento y guarda el índice."""
+    """Caso de uso que vectoriza los documentos y guarda el índice."""
     index_dir = NumpyIndexConfig.from_env().path
     embedding = EmbeddingConfig.from_env()
     return IngestDocument(
-        source=MarkdownFileSource(MarkdownSourceConfig.from_env().path),
+        sources=_sources(),
         embedder=OpenAIEmbeddingClient.from_config(embedding),
         index=NumpyIndex(index_dir),
         manifest=JsonManifest(index_dir),
@@ -56,12 +57,16 @@ def build_retrieve(settings: Settings) -> RetrieveChunks:
 
 
 def build_freshness_check(settings: Settings) -> EnsureIndexFresh:
-    """Comprueba que el índice corresponde al documento y al modelo actuales."""
+    """Comprueba que el índice corresponde a los documentos y al modelo actuales."""
     return EnsureIndexFresh(
-        MarkdownFileSource(MarkdownSourceConfig.from_env().path),
+        _sources(),
         JsonManifest(NumpyIndexConfig.from_env().path),
         _embedding_identity(EmbeddingConfig.from_env()),
     )
+
+
+def _sources() -> tuple[DocumentSource, ...]:
+    return tuple(file_source_for(path) for path in DocumentSourceConfig.from_env().paths)
 
 
 def _embedding_identity(config: EmbeddingConfig) -> EmbeddingIdentity:
