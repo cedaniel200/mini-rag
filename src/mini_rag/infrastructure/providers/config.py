@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from mini_rag.infrastructure.providers.profile import (
+from mini_rag.infrastructure.providers.profiles import (
     ProviderProfile,
     get_chat_profile,
     get_embedding_profile,

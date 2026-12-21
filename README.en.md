@@ -62,7 +62,7 @@ key, override it:
   `MINI_RAG_EMBEDDING_BASE_URL`.
 
 Adding an OpenAI-compatible provider means adding a profile in
-`infrastructure/providers/profile.py`; the client does not change. A provider
+`infrastructure/providers/profiles.py`; the client does not change. A provider
 with its own API (not OpenAI-compatible) would be a new adapter for the
 matching capability (chat or embeddings).
 
@@ -160,7 +160,7 @@ traces/               # traces from the internal surface; not committed
 - **A profile per provider and per capability**: chat and embeddings are
   configured separately (provider, key, URL and model). The differences between
   OpenAI-compatible APIs (base URL, extra payload fields) live in
-  `infrastructure/providers/profile.py`; adding a compatible provider is adding
+  `infrastructure/providers/profiles.py`; adding a compatible provider is adding
   a profile, and one with its own API is an adapter for that capability.
 - **Ports and adapters**: the use case knows neither the provider nor the
   model. Switching model or provider is changing configuration and a profile.
@@ -218,8 +218,9 @@ repository, so it just removes `evals/` and renames the workflow, without a bran
 ## CI
 
 - `ci.yml`: lint, formatting and tests on every push and pull request. No secrets.
-- `ingest.yml`: re-indexes when the document or the code changes, using the key
-  from a secret, and uploads the index as an artifact.
+- `ingest.yml`: re-indexes when the document or the code changes. It uses the
+  `MINI_RAG_API_KEY` secret (Settings → Secrets and variables → Actions) and
+  uploads the index as an artifact.
 
 ## Limitations
 

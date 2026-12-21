@@ -1,7 +1,7 @@
 import pytest
 
 from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
-from mini_rag.infrastructure.providers.profile import get_chat_profile, get_embedding_profile
+from mini_rag.infrastructure.providers.profiles import get_chat_profile, get_embedding_profile
 
 
 @pytest.fixture(autouse=True)

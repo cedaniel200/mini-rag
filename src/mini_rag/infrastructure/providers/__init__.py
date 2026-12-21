@@ -1,1 +1,1 @@
-"""Adaptadores de modelos: perfiles por proveedor y cliente compatible con OpenAI."""
+"""Adaptadores de modelos: perfiles por proveedor y clientes por familia de API."""

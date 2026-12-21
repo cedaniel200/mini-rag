@@ -62,7 +62,7 @@ sobrescribe:
   `MINI_RAG_EMBEDDING_BASE_URL`.
 
 Agregar un proveedor compatible es agregar un perfil en
-`infrastructure/providers/profile.py`; el cliente no cambia. Un proveedor con
+`infrastructure/providers/profiles.py`; el cliente no cambia. Un proveedor con
 API propia (no compatible con OpenAI) sería un adaptador nuevo para la capacidad
 que corresponda (chat o embeddings).
 
@@ -160,7 +160,7 @@ traces/               # trazas de la superficie interna; no se versiona
 - **Proveedor por perfil y por capacidad**: chat y embeddings se configuran
   por separado (proveedor, clave, URL y modelo). Las diferencias entre APIs
   compatibles con OpenAI (URL base, campos extra) viven en
-  `infrastructure/providers/profile.py`; sumar un proveedor compatible es
+  `infrastructure/providers/profiles.py`; sumar un proveedor compatible es
   agregar un perfil, y uno con API propia es un adaptador para la capacidad.
 - **Puertos y adaptadores**: el caso de uso no conoce al proveedor ni al
   modelo. Cambiar de modelo o de proveedor es cambiar configuración y perfil.
@@ -216,8 +216,9 @@ así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
 ## CI
 
 - `ci.yml`: lint, formato y pruebas en cada push y PR. No usa secretos.
-- `ingest.yml`: reindexa cuando cambia el documento o el código, con la clave en
-  un secreto, y deja el índice como artefacto.
+- `ingest.yml`: reindexa cuando cambia el documento o el código. Usa el secreto
+  `MINI_RAG_API_KEY` (Settings → Secrets and variables → Actions) y deja el
+  índice como artefacto.
 
 ## Limitaciones
 

@@ -14,8 +14,11 @@ from mini_rag.infrastructure.document.file_source import MarkdownFileSource
 from mini_rag.infrastructure.index.config import NumpyIndexConfig
 from mini_rag.infrastructure.index.manifest import JsonManifest
 from mini_rag.infrastructure.index.numpy_index import NumpyIndex
-from mini_rag.infrastructure.providers.client import OpenAIChatClient, OpenAIEmbeddingClient
 from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
+from mini_rag.infrastructure.providers.openai_compatible import (
+    OpenAIChatClient,
+    OpenAIEmbeddingClient,
+)
 from mini_rag.infrastructure.settings import Settings
 
 
