@@ -64,10 +64,18 @@ key, override it:
   `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` and
   `MINI_RAG_EMBEDDING_BASE_URL`.
 
-Adding an OpenAI-compatible provider means adding a profile in
-`infrastructure/providers/profiles.py`; the client does not change. A provider
-with its own API (not OpenAI-compatible) would be a new adapter for the
-matching capability (chat or embeddings).
+The profile only provides the defaults: these variables override them.
+
+Each provider lives in its own module under `infrastructure/providers/` (today
+`nvidia.py`) with its profiles (`CHAT_PROFILE` and/or `EMBEDDING_PROFILE`) and
+its `build_chat` / `build_embedder` builders; `registry.py` imports them lazily.
+Adding a provider is creating its module and adding its registry entry; removing
+it is deleting both. A provider may offer a single capability (chat or
+embeddings); OpenAI-compatible ones reuse `openai_compatible.py`, and one with
+its own API implements its adapter. If a provider needs its own environment
+variables (region, deployment…), it reads and validates them in its module. If
+you remove the default provider, change `DEFAULT_PROVIDER` in
+`providers/config.py`.
 
 ## Vector store
 
@@ -220,11 +228,13 @@ traces/               # traces from the internal surface; not committed
   `ingestion_pipeline`; switching it requires re-ingesting. Adding another one
   (e.g. Milvus) is a new module + a registry entry; removing one is deleting the
   module and the entry. Contract tests run against all of them.
-- **A profile per provider and per capability**: chat and embeddings are
-  configured separately (provider, key, URL and model). The differences between
-  OpenAI-compatible APIs (base URL, extra payload fields) live in
-  `infrastructure/providers/profiles.py`; adding a compatible provider is adding
-  a profile, and one with its own API is an adapter for that capability.
+- **Pluggable provider per profile and capability**: chat and embeddings are
+  configured separately (provider, key, URL and model). Each provider lives with
+  its profiles and adapter in its module
+  (`infrastructure/providers/nvidia.py`) and is registered in `registry.py` with
+  lazy imports; adding one is a module and an entry, removing it is deleting
+  both. OpenAI-compatible providers reuse `openai_compatible.py`; one with its
+  own API implements its adapter.
 - **Ports and adapters**: the use case knows neither the provider nor the
   model. Switching model or provider is changing configuration and a profile.
 - **Ingestion separated from query**: `ingest` embeds and saves; `ask` loads the

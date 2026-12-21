@@ -18,10 +18,7 @@ from mini_rag.infrastructure.index.config import ManifestConfig, VectorStoreConf
 from mini_rag.infrastructure.index.factory import build_vector_store
 from mini_rag.infrastructure.index.manifest import JsonManifest
 from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
-from mini_rag.infrastructure.providers.openai_compatible import (
-    OpenAIChatClient,
-    OpenAIEmbeddingClient,
-)
+from mini_rag.infrastructure.providers.registry import build_chat, build_embedder
 from mini_rag.infrastructure.settings import Settings
 
 
@@ -33,7 +30,7 @@ def build_ingest(settings: Settings) -> IngestDocument:
     return IngestDocument(
         sources=_sources(),
         chunker=chunker,
-        embedder=OpenAIEmbeddingClient.from_config(embedding),
+        embedder=build_embedder(embedding),
         index=build_vector_store(store_config),
         manifest=JsonManifest(ManifestConfig.from_env().directory),
         embedding=_embedding_identity(embedding),
@@ -45,8 +42,8 @@ def build_ask(settings: Settings) -> AskQuestion:
     """Caso de uso que responde con el índice guardado."""
     return AskQuestion(
         index=build_vector_store(VectorStoreConfig.from_env()),
-        embedder=OpenAIEmbeddingClient.from_config(EmbeddingConfig.from_env()),
-        model=OpenAIChatClient.from_config(ChatConfig.from_env()),
+        embedder=build_embedder(EmbeddingConfig.from_env()),
+        model=build_chat(ChatConfig.from_env()),
         top_k=settings.top_k,
     )
 
@@ -55,7 +52,7 @@ def build_retrieve(settings: Settings) -> RetrieveChunks:
     """Caso de uso que recupera fragmentos, sin llamar al modelo."""
     return RetrieveChunks(
         index=build_vector_store(VectorStoreConfig.from_env()),
-        embedder=OpenAIEmbeddingClient.from_config(EmbeddingConfig.from_env()),
+        embedder=build_embedder(EmbeddingConfig.from_env()),
         top_k=settings.top_k,
     )
 
