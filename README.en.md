@@ -175,13 +175,13 @@ traces/               # traces from the internal surface; not committed
   index. It avoids embedding the document on every question.
 - **The index is an artifact**: `index/` is not committed. Ingestion stores the
   document hash and is idempotent: if the document, the embedding model and the
-  pipeline did not change, it does not call the model again.
-- **The index is bound to the document, the model and the pipeline**: the
-  manifest (`index/manifest.json`) carries `schema` and stores `documents`
-  (source and hash of each document), `embedding` (provider, model and
-  dimension) and `pipeline` (chunker fingerprint). If the document, the
-  embedding model, the pipeline or the schema changes, `ingest` reindexes and
-  `ask` detects it before answering.
+  ingestion pipeline did not change, it does not call the model again.
+- **The index is bound to the document, the model and the ingestion pipeline**:
+  the manifest (`index/manifest.json`) carries `schema_version` and stores
+  `documents` (source and hash of each document), `embedding` (provider, model
+  and dimension) and `ingestion_pipeline` (ingestion steps; today the chunker
+  fingerprint). If the document, the embedding model, the ingestion pipeline or
+  the schema changes, `ingest` reindexes and `ask` detects it before answering.
 - **Content in parts**: each chunk stores `parts` (text or `MediaRef`); its `id`
   derives from source, section, page and parts. Citations include source, page
   and media references; media bytes do not live in the domain.

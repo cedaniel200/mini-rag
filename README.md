@@ -175,12 +175,13 @@ traces/               # trazas de la superficie interna; no se versiona
   el índice. Evita vectorizar el documento en cada pregunta.
 - **El índice es un artefacto**: `index/` no se versiona. La ingesta guarda el
   hash del documento y es idempotente: si el documento, el modelo de embeddings
-  y el pipeline no cambiaron, no vuelve a llamar al modelo.
-- **El índice está atado al documento, al modelo y al pipeline**: el manifiesto
-  (`index/manifest.json`) lleva `schema` y guarda `documents` (origen y hash de
-  cada documento), `embedding` (proveedor, modelo y dimensión) y `pipeline`
-  (huella del chunker). Si cambia el documento, el modelo de embeddings, el
-  pipeline o el esquema, `ingest` reindexa y `ask` lo detecta antes de responder.
+  y el pipeline de ingesta no cambiaron, no vuelve a llamar al modelo.
+- **El índice está atado al documento, al modelo y al pipeline de ingesta**: el
+  manifiesto (`index/manifest.json`) lleva `schema_version` y guarda
+  `documents` (origen y hash de cada documento), `embedding` (proveedor, modelo
+  y dimensión) y `ingestion_pipeline` (pasos de ingesta; hoy la huella del
+  chunker). Si cambia el documento, el modelo de embeddings, el pipeline de
+  ingesta o el esquema, `ingest` reindexa y `ask` lo detecta antes de responder.
 - **Contenido por partes**: cada fragmento guarda `parts` (texto o `MediaRef`);
   el `id` deriva de origen, sección, página y partes. La cita incluye origen,
   página y referencias de media; los bytes de media no viven en el dominio.

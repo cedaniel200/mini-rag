@@ -36,7 +36,7 @@ class IndexRecord:
     embedding: EmbeddingIdentity
     dimension: int
     documents: tuple[IndexedDocument, ...] = ()
-    pipeline: tuple[PipelineStep, ...] = ()
+    ingestion_pipeline: tuple[IngestionStep, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,8 +110,8 @@ class Block:
 
 
 @dataclass(frozen=True, slots=True)
-class PipelineStep:
-    """Un paso del pipeline que condiciona el índice (chunker, extractor...)."""
+class IngestionStep:
+    """Un paso del pipeline de ingesta que condiciona el índice."""
 
     name: str
     fingerprint: str

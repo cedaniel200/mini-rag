@@ -6,7 +6,7 @@ from mini_rag.domain.models import (
     EmbeddingIdentity,
     IndexedDocument,
     IndexRecord,
-    PipelineStep,
+    IngestionStep,
 )
 from mini_rag.infrastructure.document.chunkers import BlocksChunker
 
@@ -59,7 +59,7 @@ class FakeManifest:
 
 
 EMBEDDING = EmbeddingIdentity(provider="nvidia", model="nvidia/embed")
-PIPELINE = (PipelineStep(name="chunker", fingerprint="blocks"),)
+INGESTION_PIPELINE = (IngestionStep(name="chunker", fingerprint="blocks"),)
 CHUNKER = BlocksChunker()
 
 
@@ -67,12 +67,12 @@ def _block(text="Texto uno.", section="Uno", page=None) -> Block:
     return Block.from_text(section=section, text=text, page=page)
 
 
-def _record(documents, embedding=EMBEDDING, pipeline=PIPELINE) -> IndexRecord:
+def _record(documents, embedding=EMBEDDING, ingestion_pipeline=INGESTION_PIPELINE) -> IndexRecord:
     return IndexRecord(
         embedding=embedding,
         dimension=2,
         documents=tuple(documents),
-        pipeline=pipeline,
+        ingestion_pipeline=ingestion_pipeline,
     )
 
 
@@ -81,7 +81,7 @@ def test_indexes_when_the_document_is_new():
     embedder = FakeEmbedder()
     manifest = FakeManifest()
     app = IngestDocument(
-        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE
+        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, INGESTION_PIPELINE
     )
 
     count = app()
@@ -100,7 +100,7 @@ def test_indexes_several_documents_together():
         FakeSource([_block(text="Texto uno.")], digest="hash-1", name="uno.md"),
         FakeSource([_block(text="Texto dos.")], digest="hash-2", name="dos.txt"),
     ]
-    app = IngestDocument(sources, CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE)
+    app = IngestDocument(sources, CHUNKER, embedder, index, manifest, EMBEDDING, INGESTION_PIPELINE)
 
     count = app()
 
@@ -119,7 +119,7 @@ def test_skips_when_the_documents_chunker_and_model_are_current():
     embedder = FakeEmbedder()
     manifest = FakeManifest(_record([IndexedDocument(source="doc.md", digest="hash-1")]))
     app = IngestDocument(
-        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE
+        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, INGESTION_PIPELINE
     )
 
     count = app()
@@ -140,7 +140,7 @@ def test_reindexes_when_the_document_changes():
         index,
         manifest,
         EMBEDDING,
-        PIPELINE,
+        INGESTION_PIPELINE,
     )
 
     assert app() == 1
@@ -155,7 +155,7 @@ def test_reindexes_when_a_document_is_added():
         FakeSource([_block(text="Texto uno.")], digest="hash-1", name="uno.md"),
         FakeSource([_block(text="Texto dos.")], digest="hash-2", name="dos.md"),
     ]
-    app = IngestDocument(sources, CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE)
+    app = IngestDocument(sources, CHUNKER, embedder, index, manifest, EMBEDDING, INGESTION_PIPELINE)
 
     assert app() == 2
     assert len(manifest.load().documents) == 2
@@ -171,26 +171,26 @@ def test_reindexes_when_the_embedding_model_changed():
         )
     )
     app = IngestDocument(
-        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE
+        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, INGESTION_PIPELINE
     )
 
     assert app() == 1
     assert manifest.load().embedding == EMBEDDING
 
 
-def test_reindexes_when_the_pipeline_changed():
+def test_reindexes_when_the_ingestion_pipeline_changed():
     index = FakeIndex()
     embedder = FakeEmbedder()
-    other = (PipelineStep(name="chunker", fingerprint="size:10:0"),)
+    other = (IngestionStep(name="chunker", fingerprint="size:10:0"),)
     manifest = FakeManifest(
-        _record([IndexedDocument(source="doc.md", digest="hash-1")], pipeline=other)
+        _record([IndexedDocument(source="doc.md", digest="hash-1")], ingestion_pipeline=other)
     )
     app = IngestDocument(
-        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE
+        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, INGESTION_PIPELINE
     )
 
     assert app() == 1
-    assert manifest.load().pipeline == PIPELINE
+    assert manifest.load().ingestion_pipeline == INGESTION_PIPELINE
 
 
 def test_rejects_two_documents_with_the_same_name():

@@ -13,7 +13,7 @@ from mini_rag.domain.models import (
     EmbeddingIdentity,
     IndexedDocument,
     IndexRecord,
-    PipelineStep,
+    IngestionStep,
 )
 from mini_rag.domain.ports import (
     Chunker,
@@ -35,7 +35,7 @@ class IngestDocument:
         index: ChunkIndex,
         manifest: IndexManifest,
         embedding: EmbeddingIdentity,
-        pipeline: Sequence[PipelineStep] = (),
+        ingestion_pipeline: Sequence[IngestionStep] = (),
     ) -> None:
         if not sources:
             raise ValueError("se necesita al menos un documento")
@@ -45,7 +45,7 @@ class IngestDocument:
         self._index = index
         self._manifest = manifest
         self._embedding = embedding
-        self._pipeline = tuple(pipeline)
+        self._ingestion_pipeline = tuple(ingestion_pipeline)
 
     def __call__(self) -> int:
         documents = self._documents()
@@ -53,7 +53,7 @@ class IngestDocument:
         if (
             current is not None
             and current.embedding == self._embedding
-            and current.pipeline == self._pipeline
+            and current.ingestion_pipeline == self._ingestion_pipeline
         ):
             if set(current.documents) == set(documents):
                 return 0
@@ -74,7 +74,7 @@ class IngestDocument:
                 embedding=self._embedding,
                 dimension=len(vectors[0]),
                 documents=tuple(documents),
-                pipeline=self._pipeline,
+                ingestion_pipeline=self._ingestion_pipeline,
             )
         )
         return len(chunks)

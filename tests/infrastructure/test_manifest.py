@@ -5,7 +5,7 @@ from mini_rag.domain.models import (
     EmbeddingIdentity,
     IndexedDocument,
     IndexRecord,
-    PipelineStep,
+    IngestionStep,
 )
 from mini_rag.infrastructure.index.manifest import JsonManifest
 
@@ -15,7 +15,7 @@ def _record() -> IndexRecord:
         embedding=EmbeddingIdentity(provider="nvidia", model="nvidia/embed"),
         dimension=1024,
         documents=(IndexedDocument(source="documento.md", digest="hash-1"),),
-        pipeline=(PipelineStep(name="chunker", fingerprint="size:1800:180"),),
+        ingestion_pipeline=(IngestionStep(name="chunker", fingerprint="size:1800:180"),),
     )
 
 
@@ -31,17 +31,17 @@ def test_saves_and_reads_the_record(tmp_path: Path):
     assert manifest.load() == _record()
 
 
-def test_writes_documents_embedding_and_pipeline(tmp_path: Path):
+def test_writes_documents_embedding_and_ingestion_pipeline(tmp_path: Path):
     manifest = JsonManifest(tmp_path / "index")
 
     manifest.save(_record())
 
     data = json.loads((tmp_path / "index" / "manifest.json").read_text(encoding="utf-8"))
     assert data == {
-        "schema": 3,
+        "schema_version": 3,
         "embedding": {"provider": "nvidia", "model": "nvidia/embed", "dimension": 1024},
         "documents": [{"source": "documento.md", "digest": "hash-1"}],
-        "pipeline": [{"name": "chunker", "fingerprint": "size:1800:180"}],
+        "ingestion_pipeline": [{"name": "chunker", "fingerprint": "size:1800:180"}],
     }
 
 
@@ -57,7 +57,7 @@ def test_treats_a_manifest_from_another_schema_as_missing(tmp_path: Path):
     folder = tmp_path / "index"
     folder.mkdir()
     (folder / "manifest.json").write_text(
-        '{"schema": 2, "embedding": {}, "documents": []}', encoding="utf-8"
+        '{"schema_version": 2, "embedding": {}, "documents": []}', encoding="utf-8"
     )
 
     assert JsonManifest(folder).load() is None

@@ -6,7 +6,7 @@ from mini_rag.domain.models import (
     EmbeddingIdentity,
     IndexedDocument,
     IndexRecord,
-    PipelineStep,
+    IngestionStep,
 )
 
 
@@ -37,19 +37,24 @@ class FakeManifest:
 
 
 EMBEDDING = EmbeddingIdentity(provider="nvidia", model="nvidia/embed")
-PIPELINE = (PipelineStep(name="chunker", fingerprint="size:1800:180"),)
+INGESTION_PIPELINE = (IngestionStep(name="chunker", fingerprint="size:1800:180"),)
 
 
-def _record(documents=None, embedding=EMBEDDING, pipeline=PIPELINE) -> IndexRecord:
+def _record(
+    documents=None, embedding=EMBEDDING, ingestion_pipeline=INGESTION_PIPELINE
+) -> IndexRecord:
     if documents is None:
         documents = [IndexedDocument(source="doc.md", digest="hash-1")]
     return IndexRecord(
-        embedding=embedding, dimension=2, documents=tuple(documents), pipeline=pipeline
+        embedding=embedding,
+        dimension=2,
+        documents=tuple(documents),
+        ingestion_pipeline=ingestion_pipeline,
     )
 
 
-def test_passes_when_the_index_matches_documents_model_and_pipeline():
-    EnsureIndexFresh([FakeSource()], FakeManifest(_record()), EMBEDDING, PIPELINE)()
+def test_passes_when_the_index_matches_documents_model_and_ingestion_pipeline():
+    EnsureIndexFresh([FakeSource()], FakeManifest(_record()), EMBEDDING, INGESTION_PIPELINE)()
 
 
 def test_passes_with_several_documents():
@@ -59,55 +64,65 @@ def test_passes_with_several_documents():
     ]
     sources = [FakeSource("hash-1", "uno.md"), FakeSource("hash-2", "dos.md")]
 
-    EnsureIndexFresh(sources, FakeManifest(_record(documents)), EMBEDDING, PIPELINE)()
+    EnsureIndexFresh(sources, FakeManifest(_record(documents)), EMBEDDING, INGESTION_PIPELINE)()
 
 
 def test_fails_when_a_document_changed():
     with pytest.raises(StaleIndexError):
-        EnsureIndexFresh([FakeSource("hash-2")], FakeManifest(_record()), EMBEDDING, PIPELINE)()
+        EnsureIndexFresh(
+            [FakeSource("hash-2")], FakeManifest(_record()), EMBEDDING, INGESTION_PIPELINE
+        )()
 
 
 def test_fails_when_a_document_is_added():
     sources = [FakeSource(), FakeSource("hash-2", "dos.md")]
 
     with pytest.raises(StaleIndexError):
-        EnsureIndexFresh(sources, FakeManifest(_record()), EMBEDDING, PIPELINE)()
+        EnsureIndexFresh(sources, FakeManifest(_record()), EMBEDDING, INGESTION_PIPELINE)()
 
 
 def test_fails_when_the_source_name_changed():
     with pytest.raises(StaleIndexError):
         EnsureIndexFresh(
-            [FakeSource(name="otro.md")], FakeManifest(_record()), EMBEDDING, PIPELINE
+            [FakeSource(name="otro.md")], FakeManifest(_record()), EMBEDDING, INGESTION_PIPELINE
         )()
 
 
 def test_fails_when_the_embedding_model_changed():
     with pytest.raises(StaleIndexError) as error:
         EnsureIndexFresh(
-            [FakeSource()], FakeManifest(_record()), EmbeddingIdentity("nvidia", "otro"), PIPELINE
+            [FakeSource()],
+            FakeManifest(_record()),
+            EmbeddingIdentity("nvidia", "otro"),
+            INGESTION_PIPELINE,
         )()
 
     assert "modelo de embeddings" in str(error.value)
 
 
-def test_fails_when_the_pipeline_changed():
-    other = (PipelineStep(name="chunker", fingerprint="blocks"),)
+def test_fails_when_the_ingestion_pipeline_changed():
+    other = (IngestionStep(name="chunker", fingerprint="blocks"),)
 
     with pytest.raises(StaleIndexError) as error:
         EnsureIndexFresh(
-            [FakeSource()], FakeManifest(_record(pipeline=other)), EMBEDDING, PIPELINE
+            [FakeSource()],
+            FakeManifest(_record(ingestion_pipeline=other)),
+            EMBEDDING,
+            INGESTION_PIPELINE,
         )()
 
-    assert "pipeline" in str(error.value)
+    assert "ingesta" in str(error.value)
 
 
 def test_fails_when_there_is_no_index_yet():
     with pytest.raises(StaleIndexError):
-        EnsureIndexFresh([FakeSource()], FakeManifest(None), EMBEDDING, PIPELINE)()
+        EnsureIndexFresh([FakeSource()], FakeManifest(None), EMBEDDING, INGESTION_PIPELINE)()
 
 
 def test_the_message_does_not_name_a_cli_command():
     with pytest.raises(StaleIndexError) as error:
-        EnsureIndexFresh([FakeSource("hash-2")], FakeManifest(_record()), EMBEDDING, PIPELINE)()
+        EnsureIndexFresh(
+            [FakeSource("hash-2")], FakeManifest(_record()), EMBEDDING, INGESTION_PIPELINE
+        )()
 
     assert "mini-rag" not in str(error.value)

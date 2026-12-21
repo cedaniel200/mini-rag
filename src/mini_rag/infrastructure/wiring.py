@@ -9,7 +9,7 @@ from mini_rag.application.ask_question import AskQuestion
 from mini_rag.application.ensure_fresh import EnsureIndexFresh
 from mini_rag.application.ingest_document import IngestDocument
 from mini_rag.application.retrieve_chunks import RetrieveChunks
-from mini_rag.domain.models import EmbeddingIdentity, PipelineStep
+from mini_rag.domain.models import EmbeddingIdentity, IngestionStep
 from mini_rag.domain.ports import Chunker, DocumentExtractor
 from mini_rag.infrastructure.document.chunkers import BlocksChunker
 from mini_rag.infrastructure.document.config import DocumentSourceConfig
@@ -37,7 +37,7 @@ def build_ingest(settings: Settings) -> IngestDocument:
         index=NumpyIndex(index_dir),
         manifest=JsonManifest(index_dir),
         embedding=_embedding_identity(embedding),
-        pipeline=_pipeline(chunker),
+        ingestion_pipeline=_ingestion_pipeline(chunker),
     )
 
 
@@ -67,7 +67,7 @@ def build_freshness_check(settings: Settings) -> EnsureIndexFresh:
         _sources(),
         JsonManifest(NumpyIndexConfig.from_env().path),
         _embedding_identity(EmbeddingConfig.from_env()),
-        _pipeline(chunker),
+        _ingestion_pipeline(chunker),
     )
 
 
@@ -79,5 +79,5 @@ def _embedding_identity(config: EmbeddingConfig) -> EmbeddingIdentity:
     return EmbeddingIdentity(provider=config.provider.name, model=config.model)
 
 
-def _pipeline(chunker: Chunker) -> tuple[PipelineStep, ...]:
-    return (PipelineStep(name="chunker", fingerprint=chunker.fingerprint()),)
+def _ingestion_pipeline(chunker: Chunker) -> tuple[IngestionStep, ...]:
+    return (IngestionStep(name="chunker", fingerprint=chunker.fingerprint()),)
