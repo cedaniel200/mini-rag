@@ -29,6 +29,18 @@ class DocumentExtractor(Protocol):
         ...
 
 
+class Chunker(Protocol):
+    """Convierte los bloques de un documento en fragmentos."""
+
+    def fingerprint(self) -> str:
+        """Identifica la estrategia y su configuración para el manifiesto."""
+        ...
+
+    def chunk(self, source: str, blocks: Sequence[Block]) -> Sequence[Chunk]:
+        """Devuelve los fragmentos listos para vectorizar."""
+        ...
+
+
 class Embedder(Protocol):
     """Convierte textos en vectores."""
 

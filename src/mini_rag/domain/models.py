@@ -36,6 +36,7 @@ class IndexRecord:
     embedding: EmbeddingIdentity
     dimension: int
     documents: tuple[IndexedDocument, ...] = ()
+    ingestion_pipeline: tuple[IngestionStep, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +107,20 @@ class Block:
     @property
     def media(self) -> tuple[MediaRef, ...]:
         return tuple(part.media for part in self.parts if part.media is not None)
+
+
+@dataclass(frozen=True, slots=True)
+class IngestionStep:
+    """Un paso del pipeline de ingesta que condiciona el índice."""
+
+    name: str
+    fingerprint: str
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError(f"el nombre del paso {_EMPTY}")
+        if not self.fingerprint.strip():
+            raise ValueError(f"la huella del paso {_EMPTY}")
 
 
 @dataclass(frozen=True, slots=True)

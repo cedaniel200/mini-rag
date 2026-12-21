@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument, IndexRecord
+from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument, IndexRecord, IngestionStep
 
 _MANIFEST_FILE = "manifest.json"
-SCHEMA = 2
+SCHEMA_VERSION = 3
 
 
 class JsonManifest:
@@ -29,7 +29,7 @@ class JsonManifest:
     def save(self, record: IndexRecord) -> None:
         self._file.parent.mkdir(parents=True, exist_ok=True)
         payload = {
-            "schema": SCHEMA,
+            "schema_version": SCHEMA_VERSION,
             "embedding": {
                 "provider": record.embedding.provider,
                 "model": record.embedding.model,
@@ -39,6 +39,10 @@ class JsonManifest:
                 {"source": document.source, "digest": document.digest}
                 for document in record.documents
             ],
+            "ingestion_pipeline": [
+                {"name": step.name, "fingerprint": step.fingerprint}
+                for step in record.ingestion_pipeline
+            ],
         }
         self._file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
@@ -47,11 +51,16 @@ def _record_from(data: object) -> IndexRecord:
     """Convierte el JSON guardado; falla si es un manifiesto antiguo o roto."""
     if not isinstance(data, dict):
         raise ValueError("el manifiesto no es un objeto")
-    if data.get("schema") != SCHEMA:
+    if data.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("el manifiesto es de otro esquema")
     embedding = data["embedding"]
     documents = data["documents"]
-    if not isinstance(embedding, dict) or not isinstance(documents, list):
+    steps = data["ingestion_pipeline"]
+    if (
+        not isinstance(embedding, dict)
+        or not isinstance(documents, list)
+        or not isinstance(steps, list)
+    ):
         raise ValueError("el manifiesto no tiene la forma esperada")
     return IndexRecord(
         embedding=EmbeddingIdentity(
@@ -62,5 +71,9 @@ def _record_from(data: object) -> IndexRecord:
         documents=tuple(
             IndexedDocument(source=str(document["source"]), digest=str(document["digest"]))
             for document in documents
+        ),
+        ingestion_pipeline=tuple(
+            IngestionStep(name=str(step["name"]), fingerprint=str(step["fingerprint"]))
+            for step in steps
         ),
     )

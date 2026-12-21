@@ -174,20 +174,22 @@ traces/               # trazas de la superficie interna; no se versiona
 - **Ingesta separada de la consulta**: `ingest` vectoriza y guarda; `ask` carga
   el índice. Evita vectorizar el documento en cada pregunta.
 - **El índice es un artefacto**: `index/` no se versiona. La ingesta guarda el
-  hash del documento y es idempotente: si el documento y el modelo de
-  embeddings no cambiaron, no vuelve a llamar al modelo.
-- **El índice está atado al documento y al modelo**: el manifiesto
-  (`index/manifest.json`) lleva `schema` y guarda `documents` (origen y hash de
-  cada documento) y `embedding` (proveedor, modelo y dimensión). Si cambia el
-  documento, el modelo de embeddings o el esquema, `ingest` reindexa y `ask` lo
-  detecta antes de responder.
+  hash del documento y es idempotente: si el documento, el modelo de embeddings
+  y el pipeline de ingesta no cambiaron, no vuelve a llamar al modelo.
+- **El índice está atado al documento, al modelo y al pipeline de ingesta**: el
+  manifiesto (`index/manifest.json`) lleva `schema_version` y guarda
+  `documents` (origen y hash de cada documento), `embedding` (proveedor, modelo
+  y dimensión) y `ingestion_pipeline` (pasos de ingesta; hoy la huella del
+  chunker). Si cambia el documento, el modelo de embeddings, el pipeline de
+  ingesta o el esquema, `ingest` reindexa y `ask` lo detecta antes de responder.
 - **Contenido por partes**: cada fragmento guarda `parts` (texto o `MediaRef`);
   el `id` deriva de origen, sección, página y partes. La cita incluye origen,
   página y referencias de media; los bytes de media no viven en el dominio.
-- **Extracción por formato**: cada formato (Markdown, texto plano y PDF; PDF
-  con `pypdf`, Python puro) es un `DocumentExtractor` que devuelve bloques
-  normalizados (sección, página, partes); agregar otro es un adaptador nuevo.
-  Los PDF escaneados sin texto no se leen.
+- **Extracción y troceado separados**: cada formato (Markdown, texto plano y
+  PDF; PDF con `pypdf`, Python puro) es un `DocumentExtractor` que devuelve
+  bloques normalizados (sección, página, partes); un `Chunker` los convierte
+  en fragmentos. Agregar un formato es un adaptador nuevo; los PDF escaneados
+  sin texto no se leen.
 - **Modelo de chat sin razonamiento**: Nemotron 3.5 Super puede razonar antes
   de responder; el perfil de NVIDIA lo apaga con
   `chat_template_kwargs.enable_thinking=false` para que la respuesta sea

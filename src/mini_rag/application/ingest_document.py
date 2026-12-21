@@ -1,15 +1,22 @@
 """Caso de uso: indexar los documentos.
 
-Es idempotente: si los documentos y el modelo de embeddings no cambiaron desde
-la última ingesta, no vuelve a llamar al modelo.
+Es idempotente: si los documentos, el chunker y el modelo de embeddings no
+cambiaron desde la última ingesta, no vuelve a llamar al modelo.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from mini_rag.domain.models import Chunk, EmbeddingIdentity, IndexedDocument, IndexRecord
+from mini_rag.domain.models import (
+    Chunk,
+    EmbeddingIdentity,
+    IndexedDocument,
+    IndexRecord,
+    IngestionStep,
+)
 from mini_rag.domain.ports import (
+    Chunker,
     ChunkIndex,
     DocumentExtractor,
     Embedder,
@@ -23,23 +30,31 @@ class IngestDocument:
     def __init__(
         self,
         sources: Sequence[DocumentExtractor],
+        chunker: Chunker,
         embedder: Embedder,
         index: ChunkIndex,
         manifest: IndexManifest,
         embedding: EmbeddingIdentity,
+        ingestion_pipeline: Sequence[IngestionStep] = (),
     ) -> None:
         if not sources:
             raise ValueError("se necesita al menos un documento")
         self._sources = tuple(sources)
+        self._chunker = chunker
         self._embedder = embedder
         self._index = index
         self._manifest = manifest
         self._embedding = embedding
+        self._ingestion_pipeline = tuple(ingestion_pipeline)
 
     def __call__(self) -> int:
         documents = self._documents()
         current = self._manifest.load()
-        if current is not None and current.embedding == self._embedding:
+        if (
+            current is not None
+            and current.embedding == self._embedding
+            and current.ingestion_pipeline == self._ingestion_pipeline
+        ):
             if set(current.documents) == set(documents):
                 return 0
 
@@ -48,15 +63,9 @@ class IngestDocument:
             blocks = source.extract()
             if not blocks:
                 raise ValueError(f"el documento {source.name()} no tiene secciones para indexar")
-            chunks.extend(
-                Chunk(
-                    source=source.name(),
-                    section=block.section,
-                    parts=block.parts,
-                    page=block.page,
-                )
-                for block in blocks
-            )
+            chunks.extend(self._chunker.chunk(source.name(), blocks))
+        if not chunks:
+            raise ValueError("los documentos no tienen fragmentos para indexar")
 
         vectors = self._embedder.embed([chunk.text for chunk in chunks], input_type="passage")
         self._index.replace(chunks, vectors)
@@ -65,6 +74,7 @@ class IngestDocument:
                 embedding=self._embedding,
                 dimension=len(vectors[0]),
                 documents=tuple(documents),
+                ingestion_pipeline=self._ingestion_pipeline,
             )
         )
         return len(chunks)
