@@ -1,22 +1,22 @@
-"""Fábrica del índice vectorial según la configuración."""
+"""Fábrica del vector store según la configuración."""
 
 from __future__ import annotations
 
 from mini_rag.domain.ports import ChunkIndex
-from mini_rag.infrastructure.index.config import IndexConfig, QdrantIndexConfig
+from mini_rag.infrastructure.index.config import QdrantIndexConfig, VectorStoreConfig
 from mini_rag.infrastructure.index.numpy_index import NumpyIndex
 
-_BACKENDS = ("numpy", "qdrant")
+_STORES = ("numpy", "qdrant")
 
 
-def build_index(config: IndexConfig) -> ChunkIndex:
-    """Construye el backend configurado; falla claro si no existe."""
-    if config.backend == "numpy":
+def build_vector_store(config: VectorStoreConfig) -> ChunkIndex:
+    """Construye el vector store configurado; falla claro si no existe."""
+    if config.store == "numpy":
         return NumpyIndex(config.numpy.path)
-    if config.backend == "qdrant":
+    if config.store == "qdrant":
         return _qdrant_index(config.qdrant)
-    known = ", ".join(_BACKENDS)
-    raise ValueError(f"backend de índice desconocido: {config.backend!r}. Conocidos: {known}")
+    known = ", ".join(_STORES)
+    raise ValueError(f"vector store desconocido: {config.store!r}. Conocidos: {known}")
 
 
 def _qdrant_index(config: QdrantIndexConfig) -> ChunkIndex:

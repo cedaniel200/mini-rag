@@ -1,4 +1,4 @@
-"""Configuración del backend del índice."""
+"""Configuración del vector store (índice vectorial)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_INDEX_BACKEND = "numpy"
+DEFAULT_VECTOR_STORE = "numpy"
 DEFAULT_INDEX_DIR = "index"
 DEFAULT_QDRANT_COLLECTION = "mini_rag"
 DEFAULT_QDRANT_PATH = "qdrant-data"
@@ -54,18 +54,18 @@ class QdrantIndexConfig:
 
 
 @dataclass(frozen=True, slots=True)
-class IndexConfig:
-    """Backend del índice y configuración de cada uno."""
+class VectorStoreConfig:
+    """Vector store elegido y configuración de cada uno."""
 
-    backend: str
+    store: str
     numpy: NumpyIndexConfig
     qdrant: QdrantIndexConfig
 
     @classmethod
-    def from_env(cls) -> IndexConfig:
-        backend = (_env("MINI_RAG_INDEX_BACKEND") or DEFAULT_INDEX_BACKEND).lower()
+    def from_env(cls) -> VectorStoreConfig:
+        store = (_env("MINI_RAG_VECTOR_STORE") or DEFAULT_VECTOR_STORE).lower()
         return cls(
-            backend=backend,
+            store=store,
             numpy=NumpyIndexConfig.from_env(),
             qdrant=QdrantIndexConfig.from_env(),
         )
@@ -77,11 +77,11 @@ class IndexConfig:
 
     def fingerprint(self) -> str:
         """Identifica el almacén para invalidar el manifiesto si cambia."""
-        if self.backend == "numpy":
+        if self.store == "numpy":
             return "numpy"
-        if self.backend == "qdrant":
+        if self.store == "qdrant":
             return self.qdrant.fingerprint()
-        return self.backend
+        return self.store
 
 
 def _env(name: str) -> str:

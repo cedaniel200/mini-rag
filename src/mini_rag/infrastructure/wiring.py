@@ -14,8 +14,8 @@ from mini_rag.domain.ports import Chunker, DocumentExtractor
 from mini_rag.infrastructure.document.chunkers import build_chunker
 from mini_rag.infrastructure.document.config import ChunkerConfig, DocumentSourceConfig
 from mini_rag.infrastructure.document.extractors import file_extractor_for
-from mini_rag.infrastructure.index.config import IndexConfig
-from mini_rag.infrastructure.index.factory import build_index
+from mini_rag.infrastructure.index.config import VectorStoreConfig
+from mini_rag.infrastructure.index.factory import build_vector_store
 from mini_rag.infrastructure.index.manifest import JsonManifest
 from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
 from mini_rag.infrastructure.providers.openai_compatible import (
@@ -27,24 +27,24 @@ from mini_rag.infrastructure.settings import Settings
 
 def build_ingest(settings: Settings) -> IngestDocument:
     """Caso de uso que vectoriza los documentos y guarda el índice."""
-    index_config = IndexConfig.from_env()
+    store_config = VectorStoreConfig.from_env()
     embedding = EmbeddingConfig.from_env()
     chunker = build_chunker(ChunkerConfig.from_env())
     return IngestDocument(
         sources=_sources(),
         chunker=chunker,
         embedder=OpenAIEmbeddingClient.from_config(embedding),
-        index=build_index(index_config),
-        manifest=JsonManifest(index_config.manifest_dir),
+        index=build_vector_store(store_config),
+        manifest=JsonManifest(store_config.manifest_dir),
         embedding=_embedding_identity(embedding),
-        ingestion_pipeline=_ingestion_pipeline(chunker, index_config),
+        ingestion_pipeline=_ingestion_pipeline(chunker, store_config),
     )
 
 
 def build_ask(settings: Settings) -> AskQuestion:
     """Caso de uso que responde con el índice guardado."""
     return AskQuestion(
-        index=build_index(IndexConfig.from_env()),
+        index=build_vector_store(VectorStoreConfig.from_env()),
         embedder=OpenAIEmbeddingClient.from_config(EmbeddingConfig.from_env()),
         model=OpenAIChatClient.from_config(ChatConfig.from_env()),
         top_k=settings.top_k,
@@ -54,7 +54,7 @@ def build_ask(settings: Settings) -> AskQuestion:
 def build_retrieve(settings: Settings) -> RetrieveChunks:
     """Caso de uso que recupera fragmentos, sin llamar al modelo."""
     return RetrieveChunks(
-        index=build_index(IndexConfig.from_env()),
+        index=build_vector_store(VectorStoreConfig.from_env()),
         embedder=OpenAIEmbeddingClient.from_config(EmbeddingConfig.from_env()),
         top_k=settings.top_k,
     )
@@ -62,13 +62,13 @@ def build_retrieve(settings: Settings) -> RetrieveChunks:
 
 def build_freshness_check(settings: Settings) -> EnsureIndexFresh:
     """Comprueba que el índice corresponde a los documentos, modelo y pipeline actuales."""
-    index_config = IndexConfig.from_env()
+    store_config = VectorStoreConfig.from_env()
     chunker = build_chunker(ChunkerConfig.from_env())
     return EnsureIndexFresh(
         _sources(),
-        JsonManifest(index_config.manifest_dir),
+        JsonManifest(store_config.manifest_dir),
         _embedding_identity(EmbeddingConfig.from_env()),
-        _ingestion_pipeline(chunker, index_config),
+        _ingestion_pipeline(chunker, store_config),
     )
 
 
@@ -84,8 +84,10 @@ def _embedding_identity(config: EmbeddingConfig) -> EmbeddingIdentity:
     )
 
 
-def _ingestion_pipeline(chunker: Chunker, index_config: IndexConfig) -> tuple[IngestionStep, ...]:
+def _ingestion_pipeline(
+    chunker: Chunker, store_config: VectorStoreConfig
+) -> tuple[IngestionStep, ...]:
     return (
         IngestionStep(name="chunker", fingerprint=chunker.fingerprint()),
-        IngestionStep(name="index", fingerprint=index_config.fingerprint()),
+        IngestionStep(name="vector_store", fingerprint=store_config.fingerprint()),
     )

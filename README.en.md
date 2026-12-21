@@ -69,9 +69,9 @@ Adding an OpenAI-compatible provider means adding a profile in
 with its own API (not OpenAI-compatible) would be a new adapter for the
 matching capability (chat or embeddings).
 
-## Index backends
+## Vector store
 
-The default backend is **numpy**: it stores `matrix.npy` and `chunks.json` under
+The default vector store is **numpy**: it stores `matrix.npy` and `chunks.json` under
 `MINI_RAG_INDEX_DIR` (default `index/`), with no external services.
 
 To use **Qdrant**:
@@ -81,7 +81,7 @@ uv sync --extra qdrant      # already included by `uv sync --all-extras`
 ```
 
 ```bash
-MINI_RAG_INDEX_BACKEND=qdrant
+MINI_RAG_VECTOR_STORE=qdrant
 # Local mode (no server):
 MINI_RAG_QDRANT_PATH=qdrant-data
 # Or server:
@@ -91,10 +91,10 @@ MINI_RAG_QDRANT_COLLECTION=mini_rag
 ```
 
 Both implement the `ChunkIndex` port (`replace` and `search`). The manifest
-(`MINI_RAG_INDEX_DIR/manifest.json`) records the backend in `ingestion_pipeline`:
-switching backends requires re-ingesting. To add another backend (for example
+(`MINI_RAG_INDEX_DIR/manifest.json`) records the vector store in `ingestion_pipeline`:
+switching stores requires re-ingesting. To add another one (for example
 PostgreSQL with `pgvector`): implement `ChunkIndex` under
-`infrastructure/index/`, add its config and a branch in `build_index`, and add it
+`infrastructure/index/`, add its config and a branch in `build_vector_store`, and add it
 to the contract tests (`tests/infrastructure/test_chunk_index_contract.py`). The
 domain and use cases do not change.
 
@@ -179,7 +179,7 @@ to another embedding model.
 src/mini_rag/
 ├── domain/           # models and ports, no dependencies
 ├── application/      # use cases: ingestion, retrieval and query
-├── infrastructure/   # model providers, index backends, file reading
+├── infrastructure/   # model providers, vector stores, file reading
 └── qa/               # internal commands: trace and retrieval
 docs/                 # terminal example for the README
 scripts/              # prepares the practice branch
@@ -191,12 +191,12 @@ traces/               # traces from the internal surface; not committed
 
 ## Decisions
 
-- **Interchangeable index**: `ChunkIndex` (`replace`/`search`) has two
+- **Interchangeable vector store**: `ChunkIndex` (`replace`/`search`) has two
   implementations: `NumpyIndex` (default, no services) and `QdrantIndex`
-  (optional, local mode or server). `MINI_RAG_INDEX_BACKEND` selects the backend
+  (optional, local mode or server). `MINI_RAG_VECTOR_STORE` selects the store
   and it is recorded in `ingestion_pipeline`; switching it requires re-ingesting.
   Adding another one (e.g. PostgreSQL with `pgvector`) is a new adapter and a
-  factory branch; contract tests run against every backend.
+  factory branch; contract tests run against all of them.
 - **A profile per provider and per capability**: chat and embeddings are
   configured separately (provider, key, URL and model). The differences between
   OpenAI-compatible APIs (base URL, extra payload fields) live in

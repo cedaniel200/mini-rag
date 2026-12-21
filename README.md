@@ -69,9 +69,9 @@ Agregar un proveedor compatible es agregar un perfil en
 API propia (no compatible con OpenAI) sería un adaptador nuevo para la capacidad
 que corresponda (chat o embeddings).
 
-## Índices
+## Vector store
 
-El backend por defecto es **numpy**: guarda `matrix.npy` y `chunks.json` en
+El vector store por defecto es **numpy**: guarda `matrix.npy` y `chunks.json` en
 `MINI_RAG_INDEX_DIR` (por defecto `index/`), sin servicios externos.
 
 Para usar **Qdrant**:
@@ -81,7 +81,7 @@ uv sync --extra qdrant      # ya está con `uv sync --all-extras`
 ```
 
 ```bash
-MINI_RAG_INDEX_BACKEND=qdrant
+MINI_RAG_VECTOR_STORE=qdrant
 # Modo local (sin servidor):
 MINI_RAG_QDRANT_PATH=qdrant-data
 # O servidor:
@@ -91,10 +91,10 @@ MINI_RAG_QDRANT_COLLECTION=mini_rag
 ```
 
 Ambos implementan el puerto `ChunkIndex` (`replace` y `search`). El manifiesto
-(`MINI_RAG_INDEX_DIR/manifest.json`) guarda el backend en `ingestion_pipeline`:
-cambiar de backend obliga a reingestar. Para añadir otro backend (por ejemplo
+(`MINI_RAG_INDEX_DIR/manifest.json`) guarda el vector store en `ingestion_pipeline`:
+cambiar de vector store obliga a reingestar. Para añadir otro (por ejemplo
 PostgreSQL con `pgvector`): implementa `ChunkIndex` en `infrastructure/index/`,
-añade su configuración y una rama en `build_index`, y súmalo a las pruebas de
+añade su configuración y una rama en `build_vector_store`, y súmalo a las pruebas de
 contrato (`tests/infrastructure/test_chunk_index_contract.py`). El dominio y los
 casos de uso no cambian.
 
@@ -191,12 +191,12 @@ traces/               # trazas de la superficie interna; no se versiona
 
 ## Decisiones
 
-- **Índice intercambiable**: `ChunkIndex` (`replace`/`search`) tiene dos
+- **Vector store intercambiable**: `ChunkIndex` (`replace`/`search`) tiene dos
   implementaciones: `NumpyIndex` (por defecto, sin servicios) y `QdrantIndex`
-  (opcional, modo local o servidor). `MINI_RAG_INDEX_BACKEND` elige y el
-  backend queda en `ingestion_pipeline`; cambiarlo obliga a reingestar. Añadir
+  (opcional, modo local o servidor). `MINI_RAG_VECTOR_STORE` elige y el vector
+  store queda en `ingestion_pipeline`; cambiarlo obliga a reingestar. Añadir
   otro (p. ej. PostgreSQL con `pgvector`) es un adaptador nuevo y una rama en la
-  fábrica; las pruebas de contrato se ejecutan contra todos los backends.
+  fábrica; las pruebas de contrato se ejecutan contra todos.
 - **Proveedor por perfil y por capacidad**: chat y embeddings se configuran
   por separado (proveedor, clave, URL y modelo). Las diferencias entre APIs
   compatibles con OpenAI (URL base, campos extra) viven en
