@@ -1,6 +1,7 @@
 import pytest
 import requests
 
+from mini_rag.domain.models import ContentPart, EmbeddingInput, MediaRef
 from mini_rag.infrastructure.providers.openai_compatible import (
     OpenAIChatClient,
     OpenAIEmbeddingClient,
@@ -113,10 +114,14 @@ def test_chat_rejects_an_empty_api_key():
 # --- Embeddings ---------------------------------------------------------
 
 
-def test_embed_returns_one_vector_per_text():
+def _inputs(*texts: str) -> list[EmbeddingInput]:
+    return [EmbeddingInput.from_text(text) for text in texts]
+
+
+def test_embed_documents_returns_one_vector_per_text():
     session = FakeSession({"data": [{"embedding": [0.1, 0.2]}, {"embedding": [0.3, 0.4]}]})
 
-    vectors = _embeddings(session).embed(["a", "b"])
+    vectors = _embeddings(session).embed_documents(_inputs("a", "b"))
 
     assert vectors == [[0.1, 0.2], [0.3, 0.4]]
     assert session.calls[0]["url"] == f"{BASE_URL}/embeddings"
@@ -124,34 +129,47 @@ def test_embed_returns_one_vector_per_text():
     payload = session.calls[0]["json"]
     assert payload["model"] == "embed"
     assert payload["input"] == ["a", "b"]
-    assert payload["input_type"] == "query"
+    assert payload["input_type"] == "passage"
     assert payload["modality"] == "text"
     assert payload["encoding_format"] == "float"
     assert payload["truncate"] == "END"
 
 
-def test_embed_uses_the_requested_input_type():
+def test_embed_query_uses_the_query_role():
+    session = FakeSession({"data": [{"embedding": [0.1, 0.2]}]})
+
+    vector = _embeddings(session).embed_query(EmbeddingInput.from_text("a"))
+
+    assert vector == [0.1, 0.2]
+    assert session.calls[0]["json"]["input"] == ["a"]
+    assert session.calls[0]["json"]["input_type"] == "query"
+
+
+def test_embed_query_only_sends_input_type_when_the_profile_declares_it():
     session = FakeSession({"data": [{"embedding": [0.1]}]})
 
-    _embeddings(session).embed(["a"], input_type="passage")
-
-    assert session.calls[0]["json"]["input_type"] == "passage"
-
-
-def test_embed_only_sends_input_type_when_the_profile_declares_it():
-    session = FakeSession({"data": [{"embedding": [0.1]}]})
-
-    _embeddings(session, extra={"encoding_format": "float"}).embed(["a"])
+    _embeddings(session, extra={"encoding_format": "float"}).embed_query(
+        EmbeddingInput.from_text("a")
+    )
 
     assert "input_type" not in session.calls[0]["json"]
     assert session.calls[0]["json"]["encoding_format"] == "float"
+
+
+def test_embeddings_reject_media_inputs():
+    media = MediaRef(kind="image", mime_type="image/png", digest="abc")
+    input = EmbeddingInput(parts=(ContentPart.from_media(media),))
+    session = FakeSession({"data": []})
+
+    with pytest.raises(ValueError, match="texto"):
+        _embeddings(session).embed_query(input)
 
 
 def test_includes_the_response_body_when_the_embedding_api_fails():
     session = FakeSession({}, status_code=400, text='{"detail": "bad request"}')
 
     with pytest.raises(requests.HTTPError) as error:
-        _embeddings(session).embed(["a"])
+        _embeddings(session).embed_documents(_inputs("a"))
 
     assert "bad request" in str(error.value)
 

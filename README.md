@@ -179,10 +179,16 @@ traces/               # trazas de la superficie interna; no se versiona
   y el pipeline de ingesta no cambiaron, no vuelve a llamar al modelo.
 - **El índice está atado al documento, al modelo y al pipeline de ingesta**: el
   manifiesto (`index/manifest.json`) lleva `schema_version` y guarda
-  `documents` (origen y hash de cada documento), `embedding` (proveedor, modelo
-  y dimensión) y `ingestion_pipeline` (pasos de ingesta; hoy la huella del
-  chunker). Si cambia el documento, el modelo de embeddings, el pipeline de
-  ingesta o el esquema, `ingest` reindexa y `ask` lo detecta antes de responder.
+  `documents` (origen y hash de cada documento), `embedding` (proveedor, modelo,
+  dimensión, modalidades y esquema de entrada) y `ingestion_pipeline` (pasos de
+  ingesta; hoy la huella del chunker). Si cambia el documento, la configuración
+  de embeddings, el pipeline de ingesta o el esquema, `ingest` reindexa y `ask`
+  lo detecta antes de responder.
+- **Embeddings por rol y con capacidad**: `Embedder` separa `embed_documents` y
+  `embed_query`, y recibe `EmbeddingInput` (partes de texto o media). El perfil
+  declara `modalities` y el manifiesto guarda `input_schema` (`parts-v1`). El
+  adaptador compatible con OpenAI actual rechaza media con un error claro; un
+  adaptador multimodal futuro implementa el mismo puerto.
 - **Contenido por partes**: cada fragmento guarda `parts` (texto o `MediaRef`);
   el `id` deriva de origen, sección, página y partes. La cita incluye origen,
   página y referencias de media; los bytes de media no viven en el dominio.

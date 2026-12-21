@@ -31,9 +31,12 @@ class FakeEmbedder:
     def __init__(self):
         self.calls = []
 
-    def embed(self, texts, input_type="query"):
-        self.calls.append((list(texts), input_type))
-        return [[1.0, 2.0] for _ in texts]
+    def embed_documents(self, inputs):
+        self.calls.append([item.text for item in inputs])
+        return [[1.0, 2.0] for _ in inputs]
+
+    def embed_query(self, input):
+        return [1.0, 2.0]
 
 
 class FakeIndex:
@@ -88,7 +91,7 @@ def test_indexes_when_the_document_is_new():
 
     assert count == 1
     assert index.replaced[0][0].source == "doc.md"
-    assert embedder.calls == [(["Texto uno."], "passage")]
+    assert embedder.calls == [["Texto uno."]]
     assert manifest.load() == _record([IndexedDocument(source="doc.md", digest="hash-1")])
 
 
@@ -105,7 +108,7 @@ def test_indexes_several_documents_together():
     count = app()
 
     assert count == 2
-    assert embedder.calls == [(["Texto uno.", "Texto dos."], "passage")]
+    assert embedder.calls == [["Texto uno.", "Texto dos."]]
     assert manifest.load() == _record(
         [
             IndexedDocument(source="uno.md", digest="hash-1"),
@@ -132,7 +135,7 @@ def test_uses_the_configured_chunker():
     count = app()
 
     assert count == 2
-    assert embedder.calls == [(["abcde", "fghij"], "passage")]
+    assert embedder.calls == [["abcde", "fghij"]]
 
 
 def test_skips_when_the_documents_chunker_and_model_are_current():

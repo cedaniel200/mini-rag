@@ -6,8 +6,11 @@ from mini_rag.infrastructure.index.numpy_index import NumpyIndex
 
 
 class FakeEmbedder:
-    def embed(self, texts, input_type="query"):
-        return [[1.0, 0.0] for _ in texts]
+    def embed_documents(self, inputs):
+        return [[1.0, 0.0] for _ in inputs]
+
+    def embed_query(self, input):
+        return [1.0, 0.0]
 
 
 class FakeModel:

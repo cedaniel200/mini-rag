@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from mini_rag.application.prompt import NO_ANSWER, build_prompt
-from mini_rag.domain.models import Answer, Citation
+from mini_rag.domain.models import Answer, Citation, EmbeddingInput
 from mini_rag.domain.ports import ChunkIndex, Embedder, LanguageModel
 
 
@@ -28,7 +28,7 @@ class AskQuestion:
         if not question.strip():
             raise ValueError("la pregunta no puede estar vacía")
 
-        vector = self._embedder.embed([question])[0]
+        vector = self._embedder.embed_query(EmbeddingInput.from_text(question))
         retrieved = self._index.search(vector, limit=self._top_k)
         if not retrieved:
             return Answer(text=NO_ANSWER)

@@ -8,7 +8,7 @@ from pathlib import Path
 from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument, IndexRecord, IngestionStep
 
 _MANIFEST_FILE = "manifest.json"
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 class JsonManifest:
@@ -34,6 +34,8 @@ class JsonManifest:
                 "provider": record.embedding.provider,
                 "model": record.embedding.model,
                 "dimension": record.dimension,
+                "modalities": list(record.embedding.modalities),
+                "input_schema": record.embedding.input_schema,
             },
             "documents": [
                 {"source": document.source, "digest": document.digest}
@@ -66,6 +68,8 @@ def _record_from(data: object) -> IndexRecord:
         embedding=EmbeddingIdentity(
             provider=str(embedding["provider"]),
             model=str(embedding["model"]),
+            modalities=tuple(str(item) for item in embedding["modalities"]),
+            input_schema=str(embedding["input_schema"]),
         ),
         dimension=int(embedding["dimension"]),
         documents=tuple(
