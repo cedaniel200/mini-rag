@@ -1,7 +1,7 @@
-"""Perfiles de proveedores compatibles con la API de OpenAI.
+"""Perfiles de proveedores de modelos.
 
-Un perfil es un dato: URL base, modelo por defecto y los campos extra que el
-proveedor necesita en el payload. Hay perfiles de chat y de embeddings porque
+Un perfil es un dato: URL base, modelo por defecto y campos extra que el
+adaptador del proveedor necesita. Hay perfiles de chat y de embeddings porque
 la app puede usar un proveedor distinto para cada uno.
 """
 
