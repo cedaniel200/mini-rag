@@ -5,6 +5,7 @@ import pytest
 from mini_rag.infrastructure.index.config import (
     ManifestConfig,
     NumpyIndexConfig,
+    PostgresVectorStoreConfig,
     QdrantIndexConfig,
     VectorStoreConfig,
 )
@@ -22,6 +23,8 @@ def _clean_env(monkeypatch):
         "MINI_RAG_QDRANT_URL",
         "MINI_RAG_QDRANT_API_KEY",
         "MINI_RAG_QDRANT_COLLECTION",
+        "MINI_RAG_POSTGRES_URL",
+        "MINI_RAG_POSTGRES_TABLE",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -83,6 +86,7 @@ def _config(store: str, tmp_path: Path) -> VectorStoreConfig:
         store=store,
         numpy=NumpyIndexConfig(tmp_path / "index"),
         qdrant=QdrantIndexConfig(path=tmp_path / "qdrant"),
+        postgres=PostgresVectorStoreConfig(),
     )
 
 
@@ -103,3 +107,43 @@ def test_builds_qdrant(tmp_path: Path):
 def test_rejects_an_unknown_store(tmp_path: Path):
     with pytest.raises(ValueError, match="numpy"):
         build_vector_store(_config("otro", tmp_path))
+
+
+def test_postgres_defaults(monkeypatch):
+    monkeypatch.delenv("MINI_RAG_POSTGRES_URL", raising=False)
+    monkeypatch.delenv("MINI_RAG_POSTGRES_TABLE", raising=False)
+
+    config = PostgresVectorStoreConfig.from_env()
+
+    assert config.url is None
+    assert config.table == "mini_rag_chunks"
+
+
+def test_reads_postgres_from_the_environment(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_VECTOR_STORE", "postgres")
+    monkeypatch.setenv("MINI_RAG_POSTGRES_URL", "postgresql://user:secret@localhost:5432/db")
+    monkeypatch.setenv("MINI_RAG_POSTGRES_TABLE", "chunks")
+
+    config = VectorStoreConfig.from_env()
+
+    assert config.postgres.url == "postgresql://user:secret@localhost:5432/db"
+    assert config.postgres.table == "chunks"
+    assert config.fingerprint().startswith("postgres:chunks:")
+    assert "secret" not in config.fingerprint()
+
+
+def test_postgres_rejects_an_invalid_table_name():
+    with pytest.raises(ValueError):
+        PostgresVectorStoreConfig(table="mini; drop table")
+
+
+def test_postgres_build_requires_the_url(tmp_path: Path):
+    config = VectorStoreConfig(
+        store="postgres",
+        numpy=NumpyIndexConfig(tmp_path / "index"),
+        qdrant=QdrantIndexConfig(path=tmp_path / "qdrant"),
+        postgres=PostgresVectorStoreConfig(),
+    )
+
+    with pytest.raises(ValueError, match="MINI_RAG_POSTGRES_URL"):
+        build_vector_store(config)

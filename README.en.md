@@ -91,13 +91,28 @@ MINI_RAG_QDRANT_PATH=qdrant-data
 MINI_RAG_QDRANT_COLLECTION=mini_rag
 ```
 
-Both implement the `ChunkIndex` port (`replace` and `search`). The manifest
-(`MINI_RAG_MANIFEST_DIR/manifest.json`) records the vector store in `ingestion_pipeline`:
-switching stores requires re-ingesting. To add another one (for example
-PostgreSQL with `pgvector`): implement `ChunkIndex` under
-`infrastructure/index/`, add its config and a branch in `build_vector_store`, and add it
-to the contract tests (`tests/infrastructure/test_chunk_index_contract.py`). The
-domain and use cases do not change.
+To use **PostgreSQL with `pgvector`**:
+
+```bash
+uv sync --extra postgres
+```
+
+```bash
+MINI_RAG_VECTOR_STORE=postgres
+MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
+# MINI_RAG_POSTGRES_TABLE=mini_rag_chunks
+```
+
+It needs the `vector` extension in the database: the adapter runs
+`CREATE EXTENSION IF NOT EXISTS vector` and recreates the table on `replace`.
+
+All three implement the `ChunkIndex` port (`replace` and `search`). The manifest
+(`MINI_RAG_MANIFEST_DIR/manifest.json`) records the vector store in
+`ingestion_pipeline`: switching stores requires re-ingesting. To add another one
+(for example Milvus): implement `ChunkIndex` under `infrastructure/index/`, add
+its config and a branch in `build_vector_store`, and add it to the contract tests
+(`tests/infrastructure/test_chunk_index_contract.py`). The domain and use cases
+do not change.
 
 ## Usage
 
@@ -192,12 +207,12 @@ traces/               # traces from the internal surface; not committed
 
 ## Decisions
 
-- **Interchangeable vector store**: `ChunkIndex` (`replace`/`search`) has two
-  implementations: `NumpyIndex` (default, no services) and `QdrantIndex`
-  (optional, local mode or server). `MINI_RAG_VECTOR_STORE` selects the store
-  and it is recorded in `ingestion_pipeline`; switching it requires re-ingesting.
-  Adding another one (e.g. PostgreSQL with `pgvector`) is a new adapter and a
-  factory branch; contract tests run against all of them.
+- **Interchangeable vector store**: `ChunkIndex` (`replace`/`search`) has three
+  implementations: `NumpyIndex` (default, no services), `QdrantIndex` and
+  `PostgresIndex` with `pgvector` (optional). `MINI_RAG_VECTOR_STORE` selects the
+  store and it is recorded in `ingestion_pipeline`; switching it requires
+  re-ingesting. Adding another one (e.g. Milvus) is a new adapter and a factory
+  branch; contract tests run against all of them.
 - **A profile per provider and per capability**: chat and embeddings are
   configured separately (provider, key, URL and model). The differences between
   OpenAI-compatible APIs (base URL, extra payload fields) live in
