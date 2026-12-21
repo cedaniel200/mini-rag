@@ -1,7 +1,7 @@
-"""Serialización de fragmentos para los backends de índice.
+"""Serialización de fragmentos para los vector stores.
 
 El mismo formato de payload usan ``chunks.json`` (numpy) y el payload de Qdrant,
-para que cambiar de backend no cambie cómo se reconstruye un fragmento.
+para que cambiar de vector store no cambie cómo se reconstruye un fragmento.
 """
 
 from __future__ import annotations
