@@ -174,20 +174,21 @@ traces/               # traces from the internal surface; not committed
 - **Ingestion separated from query**: `ingest` embeds and saves; `ask` loads the
   index. It avoids embedding the document on every question.
 - **The index is an artifact**: `index/` is not committed. Ingestion stores the
-  document hash and is idempotent: if neither the document nor the embedding
-  model changed, it does not call the model again.
-- **The index is bound to the document and the model**: the manifest
-  (`index/manifest.json`) carries `schema` and stores `documents` (source and
-  hash of each document) and `embedding` (provider, model and dimension). If the
-  document, the embedding model or the schema changes, `ingest` reindexes and
+  document hash and is idempotent: if the document, the embedding model and the
+  pipeline did not change, it does not call the model again.
+- **The index is bound to the document, the model and the pipeline**: the
+  manifest (`index/manifest.json`) carries `schema` and stores `documents`
+  (source and hash of each document), `embedding` (provider, model and
+  dimension) and `pipeline` (chunker fingerprint). If the document, the
+  embedding model, the pipeline or the schema changes, `ingest` reindexes and
   `ask` detects it before answering.
 - **Content in parts**: each chunk stores `parts` (text or `MediaRef`); its `id`
   derives from source, section, page and parts. Citations include source, page
   and media references; media bytes do not live in the domain.
-- **One extractor per format**: each format (Markdown, plain text and PDF; PDF
-  with `pypdf`, pure Python) is a `DocumentExtractor` that returns normalized
-  blocks (section, page, parts); adding another one is a new adapter. Scanned
-  PDFs without text are not read.
+- **Extraction and chunking separated**: each format (Markdown, plain text and
+  PDF; PDF with `pypdf`, pure Python) is a `DocumentExtractor` that returns
+  normalized blocks (section, page, parts); a `Chunker` turns them into chunks.
+  Adding a format is a new adapter; scanned PDFs without text are not read.
 - **Chat model without reasoning**: Nemotron 3.5 Super can reason before
   answering; the NVIDIA profile disables it with
   `chat_template_kwargs.enable_thinking=false` so the reply is direct and keeps

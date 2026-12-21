@@ -1,7 +1,14 @@
 import pytest
 
 from mini_rag.application.ingest_document import IngestDocument
-from mini_rag.domain.models import Block, EmbeddingIdentity, IndexedDocument, IndexRecord
+from mini_rag.domain.models import (
+    Block,
+    EmbeddingIdentity,
+    IndexedDocument,
+    IndexRecord,
+    PipelineStep,
+)
+from mini_rag.infrastructure.document.chunkers import BlocksChunker
 
 
 class FakeSource:
@@ -52,28 +59,35 @@ class FakeManifest:
 
 
 EMBEDDING = EmbeddingIdentity(provider="nvidia", model="nvidia/embed")
+PIPELINE = (PipelineStep(name="chunker", fingerprint="blocks"),)
+CHUNKER = BlocksChunker()
 
 
 def _block(text="Texto uno.", section="Uno", page=None) -> Block:
     return Block.from_text(section=section, text=text, page=page)
 
 
-def _record(documents, embedding=EMBEDDING) -> IndexRecord:
-    return IndexRecord(embedding=embedding, dimension=2, documents=tuple(documents))
+def _record(documents, embedding=EMBEDDING, pipeline=PIPELINE) -> IndexRecord:
+    return IndexRecord(
+        embedding=embedding,
+        dimension=2,
+        documents=tuple(documents),
+        pipeline=pipeline,
+    )
 
 
 def test_indexes_when_the_document_is_new():
     index = FakeIndex()
     embedder = FakeEmbedder()
     manifest = FakeManifest()
-    source = FakeSource([_block(section="Página 2", page=2)])
-    app = IngestDocument([source], embedder, index, manifest, EMBEDDING)
+    app = IngestDocument(
+        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE
+    )
 
     count = app()
 
     assert count == 1
-    chunk = index.replaced[0][0]
-    assert (chunk.source, chunk.section, chunk.page) == ("doc.md", "Página 2", 2)
+    assert index.replaced[0][0].source == "doc.md"
     assert embedder.calls == [(["Texto uno."], "passage")]
     assert manifest.load() == _record([IndexedDocument(source="doc.md", digest="hash-1")])
 
@@ -86,7 +100,7 @@ def test_indexes_several_documents_together():
         FakeSource([_block(text="Texto uno.")], digest="hash-1", name="uno.md"),
         FakeSource([_block(text="Texto dos.")], digest="hash-2", name="dos.txt"),
     ]
-    app = IngestDocument(sources, embedder, index, manifest, EMBEDDING)
+    app = IngestDocument(sources, CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE)
 
     count = app()
 
@@ -100,11 +114,13 @@ def test_indexes_several_documents_together():
     )
 
 
-def test_skips_when_the_documents_and_model_are_current():
+def test_skips_when_the_documents_chunker_and_model_are_current():
     index = FakeIndex()
     embedder = FakeEmbedder()
     manifest = FakeManifest(_record([IndexedDocument(source="doc.md", digest="hash-1")]))
-    app = IngestDocument([FakeSource([_block()])], embedder, index, manifest, EMBEDDING)
+    app = IngestDocument(
+        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE
+    )
 
     count = app()
 
@@ -118,7 +134,13 @@ def test_reindexes_when_the_document_changes():
     embedder = FakeEmbedder()
     manifest = FakeManifest(_record([IndexedDocument(source="doc.md", digest="hash-1")]))
     app = IngestDocument(
-        [FakeSource([_block()], digest="hash-2")], embedder, index, manifest, EMBEDDING
+        [FakeSource([_block()], digest="hash-2")],
+        CHUNKER,
+        embedder,
+        index,
+        manifest,
+        EMBEDDING,
+        PIPELINE,
     )
 
     assert app() == 1
@@ -133,7 +155,7 @@ def test_reindexes_when_a_document_is_added():
         FakeSource([_block(text="Texto uno.")], digest="hash-1", name="uno.md"),
         FakeSource([_block(text="Texto dos.")], digest="hash-2", name="dos.md"),
     ]
-    app = IngestDocument(sources, embedder, index, manifest, EMBEDDING)
+    app = IngestDocument(sources, CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE)
 
     assert app() == 2
     assert len(manifest.load().documents) == 2
@@ -148,10 +170,27 @@ def test_reindexes_when_the_embedding_model_changed():
             embedding=EmbeddingIdentity("nvidia", "otro"),
         )
     )
-    app = IngestDocument([FakeSource([_block()])], embedder, index, manifest, EMBEDDING)
+    app = IngestDocument(
+        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE
+    )
 
     assert app() == 1
     assert manifest.load().embedding == EMBEDDING
+
+
+def test_reindexes_when_the_pipeline_changed():
+    index = FakeIndex()
+    embedder = FakeEmbedder()
+    other = (PipelineStep(name="chunker", fingerprint="size:10:0"),)
+    manifest = FakeManifest(
+        _record([IndexedDocument(source="doc.md", digest="hash-1")], pipeline=other)
+    )
+    app = IngestDocument(
+        [FakeSource([_block()])], CHUNKER, embedder, index, manifest, EMBEDDING, PIPELINE
+    )
+
+    assert app() == 1
+    assert manifest.load().pipeline == PIPELINE
 
 
 def test_rejects_two_documents_with_the_same_name():
@@ -159,14 +198,16 @@ def test_rejects_two_documents_with_the_same_name():
         FakeSource([_block()], digest="hash-1", name="doc.md"),
         FakeSource([_block(text="Otro.")], digest="hash-2", name="doc.md"),
     ]
-    app = IngestDocument(sources, FakeEmbedder(), FakeIndex(), FakeManifest(), EMBEDDING)
+    app = IngestDocument(sources, CHUNKER, FakeEmbedder(), FakeIndex(), FakeManifest(), EMBEDDING)
 
     with pytest.raises(ValueError, match="mismo nombre"):
         app()
 
 
 def test_rejects_a_document_without_sections():
-    app = IngestDocument([FakeSource([])], FakeEmbedder(), FakeIndex(), FakeManifest(), EMBEDDING)
+    app = IngestDocument(
+        [FakeSource([])], CHUNKER, FakeEmbedder(), FakeIndex(), FakeManifest(), EMBEDDING
+    )
 
     with pytest.raises(ValueError):
         app()
@@ -177,7 +218,7 @@ def test_rejects_when_one_of_the_documents_has_no_sections():
         FakeSource([_block()], digest="hash-1", name="uno.md"),
         FakeSource([], digest="hash-2", name="vacio.pdf"),
     ]
-    app = IngestDocument(sources, FakeEmbedder(), FakeIndex(), FakeManifest(), EMBEDDING)
+    app = IngestDocument(sources, CHUNKER, FakeEmbedder(), FakeIndex(), FakeManifest(), EMBEDDING)
 
     with pytest.raises(ValueError, match="vacio.pdf"):
         app()

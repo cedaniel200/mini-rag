@@ -9,8 +9,9 @@ from mini_rag.application.ask_question import AskQuestion
 from mini_rag.application.ensure_fresh import EnsureIndexFresh
 from mini_rag.application.ingest_document import IngestDocument
 from mini_rag.application.retrieve_chunks import RetrieveChunks
-from mini_rag.domain.models import EmbeddingIdentity
-from mini_rag.domain.ports import DocumentExtractor
+from mini_rag.domain.models import EmbeddingIdentity, PipelineStep
+from mini_rag.domain.ports import Chunker, DocumentExtractor
+from mini_rag.infrastructure.document.chunkers import BlocksChunker
 from mini_rag.infrastructure.document.config import DocumentSourceConfig
 from mini_rag.infrastructure.document.extractors import file_extractor_for
 from mini_rag.infrastructure.index.config import NumpyIndexConfig
@@ -28,12 +29,15 @@ def build_ingest(settings: Settings) -> IngestDocument:
     """Caso de uso que vectoriza los documentos y guarda el índice."""
     index_dir = NumpyIndexConfig.from_env().path
     embedding = EmbeddingConfig.from_env()
+    chunker = BlocksChunker()
     return IngestDocument(
         sources=_sources(),
+        chunker=chunker,
         embedder=OpenAIEmbeddingClient.from_config(embedding),
         index=NumpyIndex(index_dir),
         manifest=JsonManifest(index_dir),
         embedding=_embedding_identity(embedding),
+        pipeline=_pipeline(chunker),
     )
 
 
@@ -57,11 +61,13 @@ def build_retrieve(settings: Settings) -> RetrieveChunks:
 
 
 def build_freshness_check(settings: Settings) -> EnsureIndexFresh:
-    """Comprueba que el índice corresponde a los documentos y al modelo actuales."""
+    """Comprueba que el índice corresponde a los documentos, modelo y pipeline actuales."""
+    chunker = BlocksChunker()
     return EnsureIndexFresh(
         _sources(),
         JsonManifest(NumpyIndexConfig.from_env().path),
         _embedding_identity(EmbeddingConfig.from_env()),
+        _pipeline(chunker),
     )
 
 
@@ -71,3 +77,7 @@ def _sources() -> tuple[DocumentExtractor, ...]:
 
 def _embedding_identity(config: EmbeddingConfig) -> EmbeddingIdentity:
     return EmbeddingIdentity(provider=config.provider.name, model=config.model)
+
+
+def _pipeline(chunker: Chunker) -> tuple[PipelineStep, ...]:
+    return (PipelineStep(name="chunker", fingerprint=chunker.fingerprint()),)
