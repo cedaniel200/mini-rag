@@ -69,6 +69,36 @@ Adding an OpenAI-compatible provider means adding a profile in
 with its own API (not OpenAI-compatible) would be a new adapter for the
 matching capability (chat or embeddings).
 
+## Vector store
+
+The default vector store is **numpy**: it stores `matrix.npy` and `chunks.json` under
+`MINI_RAG_INDEX_DIR` (default `index/`), with no external services. The manifest
+lives separately under `MINI_RAG_MANIFEST_DIR` (default `index/`).
+
+To use **Qdrant**:
+
+```bash
+uv sync --extra qdrant      # already included by `uv sync --all-extras`
+```
+
+```bash
+MINI_RAG_VECTOR_STORE=qdrant
+# Local mode (no server):
+MINI_RAG_QDRANT_PATH=qdrant-data
+# Or server:
+# MINI_RAG_QDRANT_URL=http://localhost:6333
+# MINI_RAG_QDRANT_API_KEY=
+MINI_RAG_QDRANT_COLLECTION=mini_rag
+```
+
+Both implement the `ChunkIndex` port (`replace` and `search`). The manifest
+(`MINI_RAG_MANIFEST_DIR/manifest.json`) records the vector store in `ingestion_pipeline`:
+switching stores requires re-ingesting. To add another one (for example
+PostgreSQL with `pgvector`): implement `ChunkIndex` under
+`infrastructure/index/`, add its config and a branch in `build_vector_store`, and add it
+to the contract tests (`tests/infrastructure/test_chunk_index_contract.py`). The
+domain and use cases do not change.
+
 ## Usage
 
 ```bash
@@ -150,7 +180,7 @@ to another embedding model.
 src/mini_rag/
 ├── domain/           # models and ports, no dependencies
 ├── application/      # use cases: ingestion, retrieval and query
-├── infrastructure/   # model providers, numpy, file reading
+├── infrastructure/   # model providers, vector stores, file reading
 └── qa/               # internal commands: trace and retrieval
 docs/                 # terminal example for the README
 scripts/              # prepares the practice branch
@@ -162,9 +192,12 @@ traces/               # traces from the internal surface; not committed
 
 ## Decisions
 
-- **numpy in memory** instead of a vector database. The document is small and
-  this keeps the ranking readable in code. A lightweight vector database is the
-  pending improvement.
+- **Interchangeable vector store**: `ChunkIndex` (`replace`/`search`) has two
+  implementations: `NumpyIndex` (default, no services) and `QdrantIndex`
+  (optional, local mode or server). `MINI_RAG_VECTOR_STORE` selects the store
+  and it is recorded in `ingestion_pipeline`; switching it requires re-ingesting.
+  Adding another one (e.g. PostgreSQL with `pgvector`) is a new adapter and a
+  factory branch; contract tests run against all of them.
 - **A profile per provider and per capability**: chat and embeddings are
   configured separately (provider, key, URL and model). The differences between
   OpenAI-compatible APIs (base URL, extra payload fields) live in

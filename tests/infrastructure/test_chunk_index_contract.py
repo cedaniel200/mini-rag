@@ -4,9 +4,19 @@ from mini_rag.domain.models import Chunk, ContentPart, MediaRef
 from mini_rag.infrastructure.index.numpy_index import NumpyIndex
 
 
-@pytest.fixture
-def index(tmp_path):
-    return NumpyIndex(tmp_path / "index")
+@pytest.fixture(params=["numpy", "qdrant"])
+def index(request, tmp_path):
+    if request.param == "numpy":
+        yield NumpyIndex(tmp_path / "index")
+        return
+    pytest.importorskip("qdrant_client")
+    from qdrant_client import QdrantClient
+
+    from mini_rag.infrastructure.index.qdrant_index import QdrantIndex
+
+    qdrant = QdrantIndex(QdrantClient(":memory:"), collection="contract")
+    yield qdrant
+    qdrant.close()
 
 
 def _chunk(section: str) -> Chunk:
