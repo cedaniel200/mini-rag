@@ -10,22 +10,22 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol
 
-from mini_rag.domain.models import Chunk, IndexRecord, RetrievedChunk
+from mini_rag.domain.models import Block, Chunk, IndexRecord, RetrievedChunk
 
 
-class DocumentSource(Protocol):
-    """Carga el documento y conoce su versión."""
+class DocumentExtractor(Protocol):
+    """Conoce un documento (nombre y huella) y lo extrae en bloques."""
 
     def name(self) -> str:
         """Devuelve el nombre del documento: el origen de sus fragmentos."""
         ...
 
-    def load(self) -> Sequence[Chunk]:
-        """Devuelve el documento dividido en fragmentos."""
-        ...
-
     def digest(self) -> str:
         """Devuelve un hash estable del contenido actual del documento."""
+        ...
+
+    def extract(self) -> Sequence[Block]:
+        """Devuelve el documento dividido en bloques normalizados."""
         ...
 
 

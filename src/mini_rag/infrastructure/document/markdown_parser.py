@@ -1,6 +1,6 @@
-"""Divide un documento Markdown en fragmentos, uno por sección de nivel 2.
+"""Divide un documento Markdown en bloques, uno por sección de nivel 2.
 
-La regla es deliberadamente simple: cada encabezado ``##`` abre un fragmento y
+La regla es deliberadamente simple: cada encabezado ``##`` abre un bloque y
 el propio encabezado pasa a ser el nombre de la sección. Basta para un
 documento escrito con una idea por sección, y mantiene la recuperación
 explicable.
@@ -10,29 +10,29 @@ from __future__ import annotations
 
 import re
 
-from mini_rag.domain.models import Chunk
+from mini_rag.domain.models import Block
 
 _HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*$", re.MULTILINE)
 
 
-def split_markdown(text: str, source: str) -> list[Chunk]:
-    """Devuelve un fragmento por sección, ignorando lo anterior al primero."""
+def extract_markdown_blocks(text: str) -> list[Block]:
+    """Devuelve un bloque por sección, ignorando lo anterior al primero."""
     matches = list(_HEADING.finditer(text))
     if not matches:
-        return _single_chunk(text, source)
+        return _single_block(text)
 
-    chunks: list[Chunk] = []
+    blocks: list[Block] = []
     for position, match in enumerate(matches):
         start = match.end()
         end = matches[position + 1].start() if position + 1 < len(matches) else len(text)
         body = text[start:end].strip()
         if body:
-            chunks.append(Chunk.from_text(source=source, section=match.group(1).strip(), text=body))
-    return chunks
+            blocks.append(Block.from_text(section=match.group(1).strip(), text=body))
+    return blocks
 
 
-def _single_chunk(text: str, source: str) -> list[Chunk]:
+def _single_block(text: str) -> list[Block]:
     body = text.strip()
     if not body:
         return []
-    return [Chunk.from_text(source=source, section="Documento", text=body)]
+    return [Block.from_text(section="Documento", text=body)]

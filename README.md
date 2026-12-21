@@ -18,11 +18,12 @@ documentos, lo dice.
 
 ## Cómo funciona
 
-1. **Trocear**: cada documento se divide en secciones: `##` en Markdown,
-   párrafos en texto plano y páginas en PDF.
-2. **Vectorizar**: cada sección se convierte en un vector y se guarda en disco.
-3. **Responder**: la pregunta se vectoriza, se buscan las secciones más parecidas
-   y el modelo responde con ellas como única fuente.
+1. **Extraer**: cada formato se extrae en bloques normalizados: secciones `##`
+   en Markdown, párrafos en texto plano y páginas en PDF. Cada bloque es un
+   fragmento.
+2. **Vectorizar**: cada fragmento se convierte en un vector y se guarda en disco.
+3. **Responder**: la pregunta se vectoriza, se buscan los fragmentos más parecidos
+   y el modelo responde con ellos como única fuente.
 
 La ingesta se ejecuta cuando cambia algún documento o el modelo de embeddings.
 Las consultas cargan el índice guardado y no vuelven a vectorizar.
@@ -183,10 +184,10 @@ traces/               # trazas de la superficie interna; no se versiona
 - **Contenido por partes**: cada fragmento guarda `parts` (texto o `MediaRef`);
   el `id` deriva de origen, sección, página y partes. La cita incluye origen,
   página y referencias de media; los bytes de media no viven en el dominio.
-- **Tres formatos por fuente**: Markdown (secciones `##`), texto plano
-  (párrafos) y PDF (una sección por página). Cada formato es un
-  `DocumentSource`; agregar otro es un adaptador nuevo. PDF usa `pypdf` (Python
-  puro, sin dependencias del sistema); los PDF escaneados sin texto no se leen.
+- **Extracción por formato**: cada formato (Markdown, texto plano y PDF; PDF
+  con `pypdf`, Python puro) es un `DocumentExtractor` que devuelve bloques
+  normalizados (sección, página, partes); agregar otro es un adaptador nuevo.
+  Los PDF escaneados sin texto no se leen.
 - **Modelo de chat sin razonamiento**: Nemotron 3.5 Super puede razonar antes
   de responder; el perfil de NVIDIA lo apaga con
   `chat_template_kwargs.enable_thinking=false` para que la respuesta sea

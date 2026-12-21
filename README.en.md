@@ -18,10 +18,11 @@ it says so.
 
 ## How it works
 
-1. **Split**: each document is divided into sections: `##` in Markdown,
-   paragraphs in plain text and pages in PDF.
-2. **Embed**: each section becomes a vector and is stored on disk.
-3. **Answer**: the question is embedded, the closest sections are retrieved and
+1. **Extract**: each format is extracted into normalized blocks: `##` sections
+   in Markdown, paragraphs in plain text and pages in PDF. Each block is a
+   chunk.
+2. **Embed**: each chunk becomes a vector and is stored on disk.
+3. **Answer**: the question is embedded, the closest chunks are retrieved and
    the model answers with them as the only source.
 
 Ingestion runs when any document or the embedding model changes. Queries load
@@ -183,10 +184,10 @@ traces/               # traces from the internal surface; not committed
 - **Content in parts**: each chunk stores `parts` (text or `MediaRef`); its `id`
   derives from source, section, page and parts. Citations include source, page
   and media references; media bytes do not live in the domain.
-- **Three formats, one source each**: Markdown (`##` sections), plain text
-  (paragraphs) and PDF (one section per page). Each format is a
-  `DocumentSource`; adding another one is a new adapter. PDF uses `pypdf` (pure
-  Python, no system dependencies); scanned PDFs without text are not read.
+- **One extractor per format**: each format (Markdown, plain text and PDF; PDF
+  with `pypdf`, pure Python) is a `DocumentExtractor` that returns normalized
+  blocks (section, page, parts); adding another one is a new adapter. Scanned
+  PDFs without text are not read.
 - **Chat model without reasoning**: Nemotron 3.5 Super can reason before
   answering; the NVIDIA profile disables it with
   `chat_template_kwargs.enable_thinking=false` so the reply is direct and keeps

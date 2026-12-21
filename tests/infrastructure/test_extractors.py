@@ -2,11 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from mini_rag.infrastructure.document.file_source import (
-    MarkdownFileSource,
-    PdfFileSource,
-    TextFileSource,
-    file_source_for,
+from mini_rag.infrastructure.document.extractors import (
+    MarkdownFileExtractor,
+    PdfFileExtractor,
+    TextFileExtractor,
+    file_extractor_for,
 )
 
 
@@ -52,68 +52,67 @@ def _build_pdf(*texts: str) -> bytes:
     return output
 
 
-def test_loads_the_chunks_of_a_file(tmp_path: Path):
+def test_markdown_extractor_returns_a_block_per_section(tmp_path: Path):
     document = tmp_path / "documento.md"
     document.write_text("## Uno\nTexto uno.\n\n## Dos\nTexto dos.\n", encoding="utf-8")
 
-    chunks = MarkdownFileSource(document).load()
+    blocks = MarkdownFileExtractor(document).extract()
 
-    assert [chunk.section for chunk in chunks] == ["Uno", "Dos"]
-    assert all(chunk.source == "documento.md" for chunk in chunks)
+    assert [block.section for block in blocks] == ["Uno", "Dos"]
+    assert blocks[0].text == "Texto uno."
 
 
 def test_name_is_the_file_name(tmp_path: Path):
     document = tmp_path / "documento.md"
     document.write_text("## Uno\nTexto uno.\n", encoding="utf-8")
 
-    assert MarkdownFileSource(document).name() == "documento.md"
+    assert MarkdownFileExtractor(document).name() == "documento.md"
 
 
 def test_digest_is_stable_and_changes_with_the_content(tmp_path: Path):
     document = tmp_path / "documento.md"
     document.write_text("## Uno\nTexto uno.\n", encoding="utf-8")
-    source = MarkdownFileSource(document)
+    extractor = MarkdownFileExtractor(document)
 
-    first = source.digest()
+    first = extractor.digest()
     document.write_text("## Uno\nTexto uno.\n\n## Dos\nTexto dos.\n", encoding="utf-8")
 
-    assert source.digest() != first
+    assert extractor.digest() != first
 
 
-def test_text_source_splits_paragraphs(tmp_path: Path):
+def test_text_extractor_splits_paragraphs(tmp_path: Path):
     document = tmp_path / "notas.txt"
     document.write_text("Primero.\n\nSegundo.\n", encoding="utf-8")
 
-    chunks = TextFileSource(document).load()
+    blocks = TextFileExtractor(document).extract()
 
-    assert [(chunk.section, chunk.text) for chunk in chunks] == [
+    assert [(block.section, block.text) for block in blocks] == [
         ("Párrafo 1", "Primero."),
         ("Párrafo 2", "Segundo."),
     ]
 
 
-def test_pdf_source_extracts_one_chunk_per_page_with_text(tmp_path: Path):
+def test_pdf_extractor_returns_one_block_per_page_with_text(tmp_path: Path):
     document = tmp_path / "informe.pdf"
     document.write_bytes(_build_pdf("Hola", "", "Mundo"))
 
-    chunks = PdfFileSource(document).load()
+    blocks = PdfFileExtractor(document).extract()
 
-    assert [chunk.section for chunk in chunks] == ["Página 1", "Página 3"]
-    assert [chunk.page for chunk in chunks] == [1, 3]
-    assert "Hola" in chunks[0].text
-    assert "Mundo" in chunks[1].text
-    assert all(chunk.source == "informe.pdf" for chunk in chunks)
+    assert [block.section for block in blocks] == ["Página 1", "Página 3"]
+    assert [block.page for block in blocks] == [1, 3]
+    assert "Hola" in blocks[0].text
+    assert "Mundo" in blocks[1].text
 
 
-def test_pdf_source_rejects_a_file_that_is_not_a_pdf(tmp_path: Path):
+def test_pdf_extractor_rejects_a_file_that_is_not_a_pdf(tmp_path: Path):
     document = tmp_path / "roto.pdf"
     document.write_bytes(b"esto no es un pdf")
 
     with pytest.raises(ValueError, match="no se pudo leer"):
-        PdfFileSource(document).load()
+        PdfFileExtractor(document).extract()
 
 
-def test_pdf_source_rejects_an_encrypted_pdf(tmp_path: Path, monkeypatch):
+def test_pdf_extractor_rejects_an_encrypted_pdf(tmp_path: Path, monkeypatch):
     document = tmp_path / "cifrado.pdf"
     document.write_bytes(b"%PDF-1.4\n")
 
@@ -121,25 +120,25 @@ def test_pdf_source_rejects_an_encrypted_pdf(tmp_path: Path, monkeypatch):
         is_encrypted = True
 
     monkeypatch.setattr(
-        "mini_rag.infrastructure.document.file_source.PdfReader", lambda path: FakeReader()
+        "mini_rag.infrastructure.document.extractors.PdfReader", lambda path: FakeReader()
     )
 
     with pytest.raises(ValueError, match="contraseña"):
-        PdfFileSource(document).load()
+        PdfFileExtractor(document).extract()
 
 
-def test_picks_the_source_by_suffix(tmp_path: Path):
+def test_picks_the_extractor_by_suffix(tmp_path: Path):
     markdown = tmp_path / "a.md"
     text = tmp_path / "b.txt"
     pdf = tmp_path / "c.pdf"
     for path in (markdown, text, pdf):
         path.write_text("x", encoding="utf-8")
 
-    assert isinstance(file_source_for(markdown), MarkdownFileSource)
-    assert isinstance(file_source_for(text), TextFileSource)
-    assert isinstance(file_source_for(pdf), PdfFileSource)
+    assert isinstance(file_extractor_for(markdown), MarkdownFileExtractor)
+    assert isinstance(file_extractor_for(text), TextFileExtractor)
+    assert isinstance(file_extractor_for(pdf), PdfFileExtractor)
 
 
 def test_rejects_an_unsupported_format():
     with pytest.raises(ValueError, match="formato no soportado"):
-        file_source_for(Path("datos.csv"))
+        file_extractor_for(Path("datos.csv"))

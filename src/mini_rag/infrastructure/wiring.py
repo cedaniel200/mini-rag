@@ -10,9 +10,9 @@ from mini_rag.application.ensure_fresh import EnsureIndexFresh
 from mini_rag.application.ingest_document import IngestDocument
 from mini_rag.application.retrieve_chunks import RetrieveChunks
 from mini_rag.domain.models import EmbeddingIdentity
-from mini_rag.domain.ports import DocumentSource
+from mini_rag.domain.ports import DocumentExtractor
 from mini_rag.infrastructure.document.config import DocumentSourceConfig
-from mini_rag.infrastructure.document.file_source import file_source_for
+from mini_rag.infrastructure.document.extractors import file_extractor_for
 from mini_rag.infrastructure.index.config import NumpyIndexConfig
 from mini_rag.infrastructure.index.manifest import JsonManifest
 from mini_rag.infrastructure.index.numpy_index import NumpyIndex
@@ -65,8 +65,8 @@ def build_freshness_check(settings: Settings) -> EnsureIndexFresh:
     )
 
 
-def _sources() -> tuple[DocumentSource, ...]:
-    return tuple(file_source_for(path) for path in DocumentSourceConfig.from_env().paths)
+def _sources() -> tuple[DocumentExtractor, ...]:
+    return tuple(file_extractor_for(path) for path in DocumentSourceConfig.from_env().paths)
 
 
 def _embedding_identity(config: EmbeddingConfig) -> EmbeddingIdentity:

@@ -13,11 +13,11 @@ class FakeSource:
     def name(self):
         return self._name
 
-    def load(self):
-        return []
-
     def digest(self):
         return self._digest
+
+    def extract(self):
+        return []
 
 
 class FakeManifest:
