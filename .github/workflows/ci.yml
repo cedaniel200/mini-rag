@@ -8,6 +8,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: mini_rag
+          POSTGRES_PASSWORD: mini_rag
+          POSTGRES_DB: mini_rag
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mini_rag -d mini_rag"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v10.4.2
@@ -17,6 +31,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+        env:
+          MINI_RAG_TEST_POSTGRES_URL: postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
 
   paquete:
     name: Verifica el paquete

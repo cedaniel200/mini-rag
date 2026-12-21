@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,6 +13,8 @@ DEFAULT_NUMPY_INDEX_DIR = "index"
 DEFAULT_MANIFEST_DIR = "index"
 DEFAULT_QDRANT_COLLECTION = "mini_rag"
 DEFAULT_QDRANT_PATH = "qdrant-data"
+DEFAULT_POSTGRES_TABLE = "mini_rag_chunks"
+_TABLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,12 +59,38 @@ class QdrantIndexConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class PostgresVectorStoreConfig:
+    """Conexión a PostgreSQL con pgvector y tabla de fragmentos."""
+
+    url: str | None = None
+    table: str = DEFAULT_POSTGRES_TABLE
+
+    def __post_init__(self) -> None:
+        if not _TABLE_NAME.match(self.table):
+            raise ValueError("el nombre de la tabla de PostgreSQL no es válido")
+
+    @classmethod
+    def from_env(cls) -> PostgresVectorStoreConfig:
+        return cls(
+            url=_env("MINI_RAG_POSTGRES_URL") or None,
+            table=_env("MINI_RAG_POSTGRES_TABLE") or DEFAULT_POSTGRES_TABLE,
+        )
+
+    def fingerprint(self) -> str:
+        if not self.url:
+            return f"postgres:{self.table}"
+        digest = hashlib.sha256(self.url.encode()).hexdigest()[:12]
+        return f"postgres:{self.table}:{digest}"
+
+
+@dataclass(frozen=True, slots=True)
 class VectorStoreConfig:
     """Vector store elegido y configuración de cada uno."""
 
     store: str
     numpy: NumpyIndexConfig
     qdrant: QdrantIndexConfig
+    postgres: PostgresVectorStoreConfig
 
     @classmethod
     def from_env(cls) -> VectorStoreConfig:
@@ -69,6 +99,7 @@ class VectorStoreConfig:
             store=store,
             numpy=NumpyIndexConfig.from_env(),
             qdrant=QdrantIndexConfig.from_env(),
+            postgres=PostgresVectorStoreConfig.from_env(),
         )
 
     def fingerprint(self) -> str:
@@ -77,6 +108,8 @@ class VectorStoreConfig:
             return "numpy"
         if self.store == "qdrant":
             return self.qdrant.fingerprint()
+        if self.store == "postgres":
+            return self.postgres.fingerprint()
         return self.store
 
 
