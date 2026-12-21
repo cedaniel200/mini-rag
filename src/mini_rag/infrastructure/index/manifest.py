@@ -1,9 +1,11 @@
-"""Manifiesto del índice: qué versión del documento está indexada."""
+"""Manifiesto del índice: qué documentos y qué modelo están indexados."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+
+from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument, IndexRecord
 
 _MANIFEST_FILE = "manifest.json"
 
@@ -14,12 +16,47 @@ class JsonManifest:
     def __init__(self, path: Path) -> None:
         self._file = path / _MANIFEST_FILE
 
-    def digest(self) -> str | None:
+    def load(self) -> IndexRecord | None:
         if not self._file.exists():
             return None
-        data = json.loads(self._file.read_text(encoding="utf-8"))
-        return data.get("digest")
+        try:
+            data = json.loads(self._file.read_text(encoding="utf-8"))
+            return _record_from(data)
+        except (KeyError, TypeError, ValueError):
+            return None
 
-    def save(self, digest: str) -> None:
+    def save(self, record: IndexRecord) -> None:
         self._file.parent.mkdir(parents=True, exist_ok=True)
-        self._file.write_text(json.dumps({"digest": digest}, indent=2), encoding="utf-8")
+        payload = {
+            "embedding": {
+                "provider": record.embedding.provider,
+                "model": record.embedding.model,
+                "dimension": record.dimension,
+            },
+            "documents": [
+                {"source": document.source, "digest": document.digest}
+                for document in record.documents
+            ],
+        }
+        self._file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def _record_from(data: object) -> IndexRecord:
+    """Convierte el JSON guardado; falla si es un manifiesto antiguo o roto."""
+    if not isinstance(data, dict):
+        raise ValueError("el manifiesto no es un objeto")
+    embedding = data["embedding"]
+    documents = data["documents"]
+    if not isinstance(embedding, dict) or not isinstance(documents, list):
+        raise ValueError("el manifiesto no tiene la forma esperada")
+    return IndexRecord(
+        embedding=EmbeddingIdentity(
+            provider=str(embedding["provider"]),
+            model=str(embedding["model"]),
+        ),
+        dimension=int(embedding["dimension"]),
+        documents=tuple(
+            IndexedDocument(source=str(document["source"]), digest=str(document["digest"]))
+            for document in documents
+        ),
+    )

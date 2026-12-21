@@ -134,7 +134,7 @@ get these commands.
 3. Run `uv run python app.py ingest`.
 
 `ask` fails until ingestion runs: the stored index belongs to the previous
-document.
+document or to another embedding model.
 
 ## Layout
 
@@ -167,11 +167,13 @@ traces/               # traces from the internal surface; not committed
 - **Ingestion separated from query**: `ingest` embeds and saves; `ask` loads the
   index. It avoids embedding the document on every question.
 - **The index is an artifact**: `index/` is not committed. Ingestion stores the
-  document hash and is idempotent: if nothing changed, it does not call the
-  model again.
-- **The index is bound to the document and the model**: changing the embedding
-  model leaves vectors from different spaces. You must re-ingest, and the index
-  does not detect it on its own.
+  document hash and is idempotent: if neither the document nor the embedding
+  model changed, it does not call the model again.
+- **The index is bound to the document and the model**: the manifest
+  (`index/manifest.json`) stores `documents` (source and hash of each document)
+  and `embedding` (provider, model and dimension). If the document or the
+  embedding model changes, `ingest` reindexes and `ask` detects it before
+  answering.
 - **Chat model without reasoning**: Nemotron 3.5 Super can reason before
   answering; the NVIDIA profile disables it with
   `chat_template_kwargs.enable_thinking=false` so the reply is direct and keeps

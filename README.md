@@ -134,7 +134,7 @@ estos comandos.
 3. Ejecuta `uv run python app.py ingest`.
 
 `ask` falla hasta que ejecutes la ingesta: el índice guardado corresponde al
-documento anterior.
+documento anterior o a otro modelo de embeddings.
 
 ## Estructura
 
@@ -167,11 +167,13 @@ traces/               # trazas de la superficie interna; no se versiona
 - **Ingesta separada de la consulta**: `ingest` vectoriza y guarda; `ask` carga
   el índice. Evita vectorizar el documento en cada pregunta.
 - **El índice es un artefacto**: `index/` no se versiona. La ingesta guarda el
-  hash del documento y es idempotente: si nada cambió, no vuelve a llamar al
-  modelo.
-- **El índice está atado al documento y al modelo**: cambiar el modelo de
-  embeddings deja vectores de espacios distintos. Hay que reingestar, y el
-  índice no lo detecta solo.
+  hash del documento y es idempotente: si el documento y el modelo de
+  embeddings no cambiaron, no vuelve a llamar al modelo.
+- **El índice está atado al documento y al modelo**: el manifiesto
+  (`index/manifest.json`) guarda `documents` (origen y hash de cada documento)
+  y `embedding` (proveedor, modelo y dimensión). Si cambia el documento o el
+  modelo de embeddings, `ingest` reindexa y `ask` lo detecta antes de
+  responder.
 - **Modelo de chat sin razonamiento**: Nemotron 3.5 Super puede razonar antes
   de responder; el perfil de NVIDIA lo apaga con
   `chat_template_kwargs.enable_thinking=false` para que la respuesta sea

@@ -1,15 +1,53 @@
+import json
 from pathlib import Path
 
+from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument, IndexRecord
 from mini_rag.infrastructure.index.manifest import JsonManifest
 
 
+def _record() -> IndexRecord:
+    return IndexRecord(
+        embedding=EmbeddingIdentity(provider="nvidia", model="nvidia/embed"),
+        dimension=1024,
+        documents=(IndexedDocument(source="documento.md", digest="hash-1"),),
+    )
+
+
 def test_returns_none_without_a_manifest(tmp_path: Path):
-    assert JsonManifest(tmp_path / "index").digest() is None
+    assert JsonManifest(tmp_path / "index").load() is None
 
 
-def test_saves_and_reads_the_digest(tmp_path: Path):
+def test_saves_and_reads_the_record(tmp_path: Path):
     manifest = JsonManifest(tmp_path / "index")
 
-    manifest.save("hash-1")
+    manifest.save(_record())
 
-    assert manifest.digest() == "hash-1"
+    assert manifest.load() == _record()
+
+
+def test_writes_documents_and_embedding(tmp_path: Path):
+    manifest = JsonManifest(tmp_path / "index")
+
+    manifest.save(_record())
+
+    data = json.loads((tmp_path / "index" / "manifest.json").read_text(encoding="utf-8"))
+    assert data == {
+        "embedding": {"provider": "nvidia", "model": "nvidia/embed", "dimension": 1024},
+        "documents": [{"source": "documento.md", "digest": "hash-1"}],
+    }
+
+
+def test_treats_a_legacy_manifest_as_missing(tmp_path: Path):
+    folder = tmp_path / "index"
+    folder.mkdir()
+    (folder / "manifest.json").write_text('{"digest": "hash-1"}', encoding="utf-8")
+
+    assert JsonManifest(folder).load() is None
+
+
+def test_treats_a_broken_manifest_as_missing(tmp_path: Path):
+    folder = tmp_path / "index"
+    folder.mkdir()
+    (folder / "manifest.json").write_text("{", encoding="utf-8")
+
+    assert JsonManifest(folder).load() is None
