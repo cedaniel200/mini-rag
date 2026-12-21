@@ -16,7 +16,8 @@ from pathlib import Path
 
 import numpy as np
 
-from mini_rag.domain.models import Chunk, ContentPart, MediaRef, RetrievedChunk
+from mini_rag.domain.models import Chunk, RetrievedChunk
+from mini_rag.infrastructure.index.codec import chunk_from_record, chunk_to_record
 
 _MATRIX_FILE = "matrix.npy"
 _CHUNKS_FILE = "chunks.json"
@@ -69,14 +70,14 @@ class NumpyIndex:
 
         self._matrix = np.load(matrix_file)
         rows = json.loads(chunks_file.read_text(encoding="utf-8"))
-        self._chunks = [_chunk_from_row(row) for row in rows]
+        self._chunks = [chunk_from_record(row) for row in rows]
 
     def _save(self) -> None:
         if self._path is None:
             return
         self._path.mkdir(parents=True, exist_ok=True)
         np.save(self._path / _MATRIX_FILE, self._matrix)
-        rows = [_chunk_to_row(chunk) for chunk in self._chunks]
+        rows = [chunk_to_record(chunk) for chunk in self._chunks]
         (self._path / _CHUNKS_FILE).write_text(
             json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
         )
@@ -86,44 +87,3 @@ def _normalize(matrix: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(matrix, axis=1, keepdims=True)
     norms[norms == 0] = 1.0
     return matrix / norms
-
-
-def _chunk_to_row(chunk: Chunk) -> dict[str, object]:
-    return {
-        "source": chunk.source,
-        "section": chunk.section,
-        "page": chunk.page,
-        "parts": [_part_to_row(part) for part in chunk.parts],
-    }
-
-
-def _part_to_row(part: ContentPart) -> dict[str, object]:
-    if part.text is not None:
-        return {"text": part.text}
-    assert part.media is not None
-    return {"media": _media_to_row(part.media)}
-
-
-def _media_to_row(media: MediaRef) -> dict[str, str]:
-    return {
-        "kind": media.kind,
-        "mime_type": media.mime_type,
-        "digest": media.digest,
-        "name": media.name,
-    }
-
-
-def _chunk_from_row(row: dict) -> Chunk:
-    parts = tuple(_part_from_row(part) for part in row["parts"])
-    return Chunk(
-        source=row["source"],
-        section=row["section"],
-        parts=parts,
-        page=row.get("page"),
-    )
-
-
-def _part_from_row(row: dict) -> ContentPart:
-    if "media" in row:
-        return ContentPart.from_media(MediaRef(**row["media"]))
-    return ContentPart.from_text(row["text"])
