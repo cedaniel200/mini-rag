@@ -18,15 +18,16 @@ documentos, lo dice.
 
 ## Cómo funciona
 
-1. **Extraer**: cada formato se extrae en bloques normalizados: secciones `##`
-   en Markdown, párrafos en texto plano y páginas en PDF. Cada bloque es un
-   fragmento.
+1. **Extraer y trocear**: cada formato se extrae en bloques (secciones `##`,
+   párrafos o páginas) y un chunker los convierte en fragmentos; por defecto
+   parte los bloques que superan 1800 caracteres con 180 de solapamiento.
 2. **Vectorizar**: cada fragmento se convierte en un vector y se guarda en disco.
 3. **Responder**: la pregunta se vectoriza, se buscan los fragmentos más parecidos
    y el modelo responde con ellos como única fuente.
 
-La ingesta se ejecuta cuando cambia algún documento o el modelo de embeddings.
-Las consultas cargan el índice guardado y no vuelven a vectorizar.
+La ingesta se ejecuta cuando cambia algún documento, el modelo de embeddings o
+la configuración del chunker. Las consultas cargan el índice guardado y no
+vuelven a vectorizar.
 
 ## Requisitos
 
@@ -187,17 +188,21 @@ traces/               # trazas de la superficie interna; no se versiona
   página y referencias de media; los bytes de media no viven en el dominio.
 - **Extracción y troceado separados**: cada formato (Markdown, texto plano y
   PDF; PDF con `pypdf`, Python puro) es un `DocumentExtractor` que devuelve
-  bloques normalizados (sección, página, partes); un `Chunker` los convierte
-  en fragmentos. Agregar un formato es un adaptador nuevo; los PDF escaneados
-  sin texto no se leen.
+  bloques normalizados (sección, página, partes); un `Chunker` los convierte en
+  fragmentos. Estrategias: `blocks` (uno por bloque) y `size` (límite de
+  caracteres con solapamiento, por defecto 1800/180), con
+  `MINI_RAG_CHUNKER`, `MINI_RAG_CHUNK_MAX_CHARS` y `MINI_RAG_CHUNK_OVERLAP`.
+  El límite es en caracteres, no en tokens; los PDF escaneados sin texto no se
+  leen.
 - **Modelo de chat sin razonamiento**: Nemotron 3.5 Super puede razonar antes
   de responder; el perfil de NVIDIA lo apaga con
   `chat_template_kwargs.enable_thinking=false` para que la respuesta sea
   directa y respete el saludo, el contenido y la despedida.
-- **Id derivado del contenido**: cada fragmento identifica origen, sección y
-  texto. Reingestar no duplica, y es la clave del *upsert* futuro en una base.
+- **Id derivado del contenido**: cada fragmento identifica origen, sección,
+  página y partes. Reingestar no duplica, y es la clave del *upsert* futuro en
+  una base.
 - **Embeddings de 32 768 tokens**: el modelo de embeddings trunca las entradas
-  largas; las secciones del documento deben caber en ese límite.
+  largas; el chunker por defecto limita a 1800 caracteres, configurable.
 - **Una pregunta por ejecución**: no hay conversación ni memoria entre preguntas.
 - **Superficie interna separada**: la traza y la recuperación viven en
   `mini_rag.qa`, con `python -m`, y el wheel excluye ese paquete. Lo que necesita
@@ -242,7 +247,10 @@ así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
 
 - Una carpeta en `MINI_RAG_DOCUMENT` no se recorre en profundidad: solo sus
   archivos directos.
-- Sin secciones `##`, un documento entero se indexa como un solo fragmento.
+- Sin secciones `##`, un Markdown entero es un solo bloque (que el chunker
+  puede partir por tamaño).
+- El troceado por tamaño cuenta caracteres, no tokens: ajusta
+  `MINI_RAG_CHUNK_MAX_CHARS` si tu modelo tiene un límite estricto.
 - Los PDF escaneados (solo imagen) no tienen texto extraíble: necesitan OCR
   antes de indexarlos.
 - Sin conversación: cada pregunta es independiente.

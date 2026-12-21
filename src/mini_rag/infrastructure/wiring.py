@@ -11,8 +11,8 @@ from mini_rag.application.ingest_document import IngestDocument
 from mini_rag.application.retrieve_chunks import RetrieveChunks
 from mini_rag.domain.models import EmbeddingIdentity, IngestionStep
 from mini_rag.domain.ports import Chunker, DocumentExtractor
-from mini_rag.infrastructure.document.chunkers import BlocksChunker
-from mini_rag.infrastructure.document.config import DocumentSourceConfig
+from mini_rag.infrastructure.document.chunkers import build_chunker
+from mini_rag.infrastructure.document.config import ChunkerConfig, DocumentSourceConfig
 from mini_rag.infrastructure.document.extractors import file_extractor_for
 from mini_rag.infrastructure.index.config import NumpyIndexConfig
 from mini_rag.infrastructure.index.manifest import JsonManifest
@@ -29,7 +29,7 @@ def build_ingest(settings: Settings) -> IngestDocument:
     """Caso de uso que vectoriza los documentos y guarda el índice."""
     index_dir = NumpyIndexConfig.from_env().path
     embedding = EmbeddingConfig.from_env()
-    chunker = BlocksChunker()
+    chunker = build_chunker(ChunkerConfig.from_env())
     return IngestDocument(
         sources=_sources(),
         chunker=chunker,
@@ -62,7 +62,7 @@ def build_retrieve(settings: Settings) -> RetrieveChunks:
 
 def build_freshness_check(settings: Settings) -> EnsureIndexFresh:
     """Comprueba que el índice corresponde a los documentos, modelo y pipeline actuales."""
-    chunker = BlocksChunker()
+    chunker = build_chunker(ChunkerConfig.from_env())
     return EnsureIndexFresh(
         _sources(),
         JsonManifest(NumpyIndexConfig.from_env().path),

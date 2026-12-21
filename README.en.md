@@ -18,15 +18,16 @@ it says so.
 
 ## How it works
 
-1. **Extract**: each format is extracted into normalized blocks: `##` sections
-   in Markdown, paragraphs in plain text and pages in PDF. Each block is a
-   chunk.
+1. **Extract and chunk**: each format is extracted into blocks (`##` sections,
+   paragraphs or pages) and a chunker turns them into chunks; by default it
+   splits blocks longer than 1800 characters with 180 characters of overlap.
 2. **Embed**: each chunk becomes a vector and is stored on disk.
 3. **Answer**: the question is embedded, the closest chunks are retrieved and
    the model answers with them as the only source.
 
-Ingestion runs when any document or the embedding model changes. Queries load
-the stored index and do not embed the documents again.
+Ingestion runs when any document, the embedding model or the chunker
+configuration changes. Queries load the stored index and do not embed the
+documents again.
 
 ## Requirements
 
@@ -188,16 +189,19 @@ traces/               # traces from the internal surface; not committed
 - **Extraction and chunking separated**: each format (Markdown, plain text and
   PDF; PDF with `pypdf`, pure Python) is a `DocumentExtractor` that returns
   normalized blocks (section, page, parts); a `Chunker` turns them into chunks.
-  Adding a format is a new adapter; scanned PDFs without text are not read.
+  Strategies: `blocks` (one per block) and `size` (character limit with overlap,
+  1800/180 by default), configured with `MINI_RAG_CHUNKER`,
+  `MINI_RAG_CHUNK_MAX_CHARS` and `MINI_RAG_CHUNK_OVERLAP`. The limit is in
+  characters, not tokens; scanned PDFs without text are not read.
 - **Chat model without reasoning**: Nemotron 3.5 Super can reason before
   answering; the NVIDIA profile disables it with
   `chat_template_kwargs.enable_thinking=false` so the reply is direct and keeps
   the greeting, the answer and the goodbye separate.
-- **Content-derived id**: each chunk identifies source, section and text.
-  Re-ingesting does not duplicate, and it is the key for the future *upsert* in
-  a database.
-- **32,768-token embeddings**: the embedding model truncates long inputs;
-  document sections must fit in that limit.
+- **Content-derived id**: each chunk identifies source, section, page and
+  parts. Re-ingesting does not duplicate, and it is the key for the future
+  *upsert* in a database.
+- **32,768-token embeddings**: the embedding model truncates long inputs; by
+  default the chunker limits chunks to 1800 characters, configurable.
 - **One question per run**: there is no conversation and no memory between
   questions.
 - **Separate internal surface**: the trace and the retrieval live in
@@ -243,7 +247,10 @@ repository, so it just removes `evals/` and renames the workflow, without a bran
 
 - A folder in `MINI_RAG_DOCUMENT` is not scanned recursively: only its direct
   files.
-- Without `##` sections, a whole document is indexed as a single chunk.
+- Without `##` sections, a whole Markdown file is a single block (the chunker
+  may split it by size).
+- Size chunking counts characters, not tokens: adjust
+  `MINI_RAG_CHUNK_MAX_CHARS` if your model has a strict limit.
 - Scanned PDFs (images only) have no extractable text: they need OCR before
   indexing.
 - No conversation: every question is independent.

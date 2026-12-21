@@ -12,6 +12,9 @@ from pathlib import Path
 
 DEFAULT_DOCUMENT = "documento.md"
 SUPPORTED_SUFFIXES = (".markdown", ".md", ".pdf", ".txt")
+DEFAULT_CHUNKER = "size"
+DEFAULT_CHUNK_MAX_CHARS = 1800
+DEFAULT_CHUNK_OVERLAP = 180
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,3 +52,30 @@ def _supported_files(folder: Path) -> list[Path]:
         for path in sorted(folder.iterdir())
         if path.is_file() and path.suffix.lower() in SUPPORTED_SUFFIXES
     ]
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkerConfig:
+    """Estrategia de troceado leída del entorno."""
+
+    strategy: str = DEFAULT_CHUNKER
+    max_chars: int = DEFAULT_CHUNK_MAX_CHARS
+    overlap: int = DEFAULT_CHUNK_OVERLAP
+
+    @classmethod
+    def from_env(cls) -> ChunkerConfig:
+        return cls(
+            strategy=os.getenv("MINI_RAG_CHUNKER", DEFAULT_CHUNKER).strip().lower(),
+            max_chars=_int_env("MINI_RAG_CHUNK_MAX_CHARS", DEFAULT_CHUNK_MAX_CHARS),
+            overlap=_int_env("MINI_RAG_CHUNK_OVERLAP", DEFAULT_CHUNK_OVERLAP),
+        )
+
+
+def _int_env(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        raise ValueError(f"{name} debe ser un entero") from None
