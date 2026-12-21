@@ -79,6 +79,36 @@ class ContentPart:
 
 
 @dataclass(frozen=True, slots=True)
+class Block:
+    """Una unidad extraída de un documento, antes de trocear."""
+
+    section: str
+    parts: tuple[ContentPart, ...]
+    page: int | None = None
+
+    def __post_init__(self) -> None:
+        if not self.section.strip():
+            raise ValueError(f"la sección {_EMPTY}")
+        if not self.parts:
+            raise ValueError("el bloque no tiene contenido")
+        if self.page is not None and self.page < 1:
+            raise ValueError("la página debe ser al menos 1")
+
+    @classmethod
+    def from_text(cls, section: str, text: str, page: int | None = None) -> Block:
+        """Crea un bloque de una sola parte de texto."""
+        return cls(section=section, parts=(ContentPart(text=text),), page=page)
+
+    @property
+    def text(self) -> str:
+        return "\n\n".join(part.text for part in self.parts if part.text is not None)
+
+    @property
+    def media(self) -> tuple[MediaRef, ...]:
+        return tuple(part.media for part in self.parts if part.media is not None)
+
+
+@dataclass(frozen=True, slots=True)
 class Chunk:
     """Un fragmento de un documento: partes de contenido y su localización.
 

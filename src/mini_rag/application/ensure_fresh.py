@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 from mini_rag.domain.errors import StaleIndexError
 from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument
-from mini_rag.domain.ports import DocumentSource, IndexManifest
+from mini_rag.domain.ports import DocumentExtractor, IndexManifest
 
 
 class EnsureIndexFresh:
@@ -14,7 +14,7 @@ class EnsureIndexFresh:
 
     def __init__(
         self,
-        sources: Sequence[DocumentSource],
+        sources: Sequence[DocumentExtractor],
         manifest: IndexManifest,
         embedding: EmbeddingIdentity,
     ) -> None:

@@ -8,16 +8,21 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument, IndexRecord
-from mini_rag.domain.ports import ChunkIndex, DocumentSource, Embedder, IndexManifest
+from mini_rag.domain.models import Chunk, EmbeddingIdentity, IndexedDocument, IndexRecord
+from mini_rag.domain.ports import (
+    ChunkIndex,
+    DocumentExtractor,
+    Embedder,
+    IndexManifest,
+)
 
 
 class IngestDocument:
-    """Lee los documentos, los vectoriza y reemplaza el índice."""
+    """Lee los documentos, los trocea, los vectoriza y reemplaza el índice."""
 
     def __init__(
         self,
-        sources: Sequence[DocumentSource],
+        sources: Sequence[DocumentExtractor],
         embedder: Embedder,
         index: ChunkIndex,
         manifest: IndexManifest,
@@ -38,12 +43,20 @@ class IngestDocument:
             if set(current.documents) == set(documents):
                 return 0
 
-        chunks = []
+        chunks: list[Chunk] = []
         for source in self._sources:
-            source_chunks = source.load()
-            if not source_chunks:
+            blocks = source.extract()
+            if not blocks:
                 raise ValueError(f"el documento {source.name()} no tiene secciones para indexar")
-            chunks.extend(source_chunks)
+            chunks.extend(
+                Chunk(
+                    source=source.name(),
+                    section=block.section,
+                    parts=block.parts,
+                    page=block.page,
+                )
+                for block in blocks
+            )
 
         vectors = self._embedder.embed([chunk.text for chunk in chunks], input_type="passage")
         self._index.replace(chunks, vectors)

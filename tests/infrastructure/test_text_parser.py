@@ -1,27 +1,24 @@
-from mini_rag.infrastructure.document.text_parser import split_plain_text
-
-SOURCE = "notas.txt"
+from mini_rag.infrastructure.document.text_parser import extract_text_blocks
 
 
-def test_splits_one_chunk_per_paragraph():
+def test_splits_one_block_per_paragraph():
     text = "Primer párrafo.\n\nSegundo párrafo.\n  \nTercero.\n"
 
-    chunks = split_plain_text(text, source=SOURCE)
+    blocks = extract_text_blocks(text)
 
-    assert [(chunk.section, chunk.text) for chunk in chunks] == [
+    assert [(block.section, block.text) for block in blocks] == [
         ("Párrafo 1", "Primer párrafo."),
         ("Párrafo 2", "Segundo párrafo."),
         ("Párrafo 3", "Tercero."),
     ]
-    assert all(chunk.source == SOURCE for chunk in chunks)
 
 
-def test_a_single_paragraph_becomes_one_document_chunk():
-    chunks = split_plain_text("Solo texto.", source=SOURCE)
+def test_a_single_paragraph_becomes_one_document_block():
+    blocks = extract_text_blocks("Solo texto.")
 
-    assert len(chunks) == 1
-    assert chunks[0].section == "Documento"
+    assert len(blocks) == 1
+    assert blocks[0].section == "Documento"
 
 
-def test_blank_text_returns_no_chunks():
-    assert split_plain_text("   \n\n  ", source=SOURCE) == []
+def test_blank_text_returns_no_blocks():
+    assert extract_text_blocks("   \n\n  ") == []
