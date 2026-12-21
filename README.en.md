@@ -64,14 +64,19 @@ key, override it:
   `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` and
   `MINI_RAG_EMBEDDING_BASE_URL`.
 
+The profile only provides the defaults: these variables override them without
+touching code.
+
 Each provider lives in its own module under `infrastructure/providers/` (today
 `nvidia.py`) with its profiles (`CHAT_PROFILE` and/or `EMBEDDING_PROFILE`) and
 its `build_chat` / `build_embedder` builders; `registry.py` imports them lazily.
 Adding a provider is creating its module and adding its registry entry; removing
 it is deleting both. A provider may offer a single capability (chat or
 embeddings); OpenAI-compatible ones reuse `openai_compatible.py`, and one with
-its own API implements its adapter. If you remove the default provider, change
-`DEFAULT_PROVIDER` in `providers/config.py`.
+its own API implements its adapter. If a provider needs its own environment
+variables (region, deployment…), it reads and validates them in its module. If
+you remove the default provider, change `DEFAULT_PROVIDER` in
+`providers/config.py`.
 
 ## Vector store
 

@@ -64,14 +64,19 @@ sobrescribe:
   `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` y
   `MINI_RAG_EMBEDDING_BASE_URL`.
 
+El perfil solo aporta los valores por defecto: estas variables los sobrescriben
+sin tocar código.
+
 Cada proveedor vive en su módulo en `infrastructure/providers/` (hoy
 `nvidia.py`) con sus perfiles (`CHAT_PROFILE` y/o `EMBEDDING_PROFILE`) y sus
 constructores `build_chat` / `build_embedder`; `registry.py` los carga de forma
 diferida. Agregar un proveedor es crear su módulo y añadir su entrada al
 registro; quitarlo es borrar ambos. Un proveedor puede ofrecer solo una
 capacidad (chat o embeddings); los compatibles con OpenAI reutilizan
-`openai_compatible.py` y uno con API propia implementa su adaptador. Si quitas el
-proveedor por defecto, cambia `DEFAULT_PROVIDER` en `providers/config.py`.
+`openai_compatible.py` y uno con API propia implementa su adaptador. Si un
+proveedor necesita variables de entorno propias (región, deployment…), las lee y
+valida en su propio módulo. Si quitas el proveedor por defecto, cambia
+`DEFAULT_PROVIDER` en `providers/config.py`.
 
 ## Vector store
 
