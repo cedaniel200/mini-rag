@@ -72,7 +72,8 @@ que corresponda (chat o embeddings).
 ## Vector store
 
 El vector store por defecto es **numpy**: guarda `matrix.npy` y `chunks.json` en
-`MINI_RAG_INDEX_DIR` (por defecto `index/`), sin servicios externos.
+`MINI_RAG_INDEX_DIR` (por defecto `index/`), sin servicios externos. El
+manifiesto vive aparte en `MINI_RAG_MANIFEST_DIR` (por defecto `index/`).
 
 Para usar **Qdrant**:
 
@@ -91,7 +92,7 @@ MINI_RAG_QDRANT_COLLECTION=mini_rag
 ```
 
 Ambos implementan el puerto `ChunkIndex` (`replace` y `search`). El manifiesto
-(`MINI_RAG_INDEX_DIR/manifest.json`) guarda el vector store en `ingestion_pipeline`:
+(`MINI_RAG_MANIFEST_DIR/manifest.json`) guarda el vector store en `ingestion_pipeline`:
 cambiar de vector store obliga a reingestar. Para añadir otro (por ejemplo
 PostgreSQL con `pgvector`): implementa `ChunkIndex` en `infrastructure/index/`,
 añade su configuración y una rama en `build_vector_store`, y súmalo a las pruebas de

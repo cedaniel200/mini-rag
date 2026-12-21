@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from mini_rag.infrastructure.index.config import (
+    ManifestConfig,
     NumpyIndexConfig,
     QdrantIndexConfig,
     VectorStoreConfig,
@@ -16,6 +17,7 @@ def _clean_env(monkeypatch):
     for name in (
         "MINI_RAG_VECTOR_STORE",
         "MINI_RAG_INDEX_DIR",
+        "MINI_RAG_MANIFEST_DIR",
         "MINI_RAG_QDRANT_PATH",
         "MINI_RAG_QDRANT_URL",
         "MINI_RAG_QDRANT_API_KEY",
@@ -30,8 +32,21 @@ def test_defaults_to_numpy(monkeypatch):
     config = VectorStoreConfig.from_env()
 
     assert config.store == "numpy"
-    assert config.manifest_dir == Path("index")
     assert config.fingerprint() == "numpy"
+
+
+def test_manifest_dir_defaults_to_index(monkeypatch):
+    monkeypatch.delenv("MINI_RAG_MANIFEST_DIR", raising=False)
+
+    assert ManifestConfig.from_env().directory == Path("index")
+
+
+def test_manifest_dir_is_independent_of_numpy(monkeypatch, tmp_path: Path):
+    monkeypatch.setenv("MINI_RAG_INDEX_DIR", str(tmp_path / "numpy"))
+    monkeypatch.setenv("MINI_RAG_MANIFEST_DIR", str(tmp_path / "manifest"))
+
+    assert NumpyIndexConfig.from_env().path == tmp_path / "numpy"
+    assert ManifestConfig.from_env().directory == tmp_path / "manifest"
 
 
 def test_reads_qdrant_from_the_environment(monkeypatch, tmp_path: Path):

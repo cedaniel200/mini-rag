@@ -8,6 +8,7 @@ from pathlib import Path
 
 DEFAULT_VECTOR_STORE = "numpy"
 DEFAULT_NUMPY_INDEX_DIR = "index"
+DEFAULT_MANIFEST_DIR = "index"
 DEFAULT_QDRANT_COLLECTION = "mini_rag"
 DEFAULT_QDRANT_PATH = "qdrant-data"
 
@@ -70,11 +71,6 @@ class VectorStoreConfig:
             qdrant=QdrantIndexConfig.from_env(),
         )
 
-    @property
-    def manifest_dir(self) -> Path:
-        """Carpeta local del manifiesto (y del índice numpy)."""
-        return self.numpy.path
-
     def fingerprint(self) -> str:
         """Identifica el almacén para invalidar el manifiesto si cambia."""
         if self.store == "numpy":
@@ -86,3 +82,14 @@ class VectorStoreConfig:
 
 def _env(name: str) -> str:
     return os.getenv(name, "").strip()
+
+
+@dataclass(frozen=True, slots=True)
+class ManifestConfig:
+    """Carpeta local donde se guarda el manifiesto del índice."""
+
+    directory: Path
+
+    @classmethod
+    def from_env(cls) -> ManifestConfig:
+        return cls(directory=Path(os.getenv("MINI_RAG_MANIFEST_DIR", DEFAULT_MANIFEST_DIR)))
