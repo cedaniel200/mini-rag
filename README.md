@@ -64,10 +64,14 @@ sobrescribe:
   `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` y
   `MINI_RAG_EMBEDDING_BASE_URL`.
 
-Agregar un proveedor compatible es agregar un perfil en
-`infrastructure/providers/profiles.py`; el cliente no cambia. Un proveedor con
-API propia (no compatible con OpenAI) sería un adaptador nuevo para la capacidad
-que corresponda (chat o embeddings).
+Cada proveedor vive en su módulo en `infrastructure/providers/` (hoy
+`nvidia.py`) con sus perfiles (`CHAT_PROFILE` y/o `EMBEDDING_PROFILE`) y sus
+constructores `build_chat` / `build_embedder`; `registry.py` los carga de forma
+diferida. Agregar un proveedor es crear su módulo y añadir su entrada al
+registro; quitarlo es borrar ambos. Un proveedor puede ofrecer solo una
+capacidad (chat o embeddings); los compatibles con OpenAI reutilizan
+`openai_compatible.py` y uno con API propia implementa su adaptador. Si quitas el
+proveedor por defecto, cambia `DEFAULT_PROVIDER` en `providers/config.py`.
 
 ## Vector store
 
@@ -221,11 +225,12 @@ traces/               # trazas de la superficie interna; no se versiona
   `ingestion_pipeline`; cambiarlo obliga a reingestar. Añadir otro (p. ej.
   Milvus) es un módulo nuevo + una entrada en el registro; quitarlo es borrar
   módulo y entrada. Las pruebas de contrato se ejecutan contra todos.
-- **Proveedor por perfil y por capacidad**: chat y embeddings se configuran
-  por separado (proveedor, clave, URL y modelo). Las diferencias entre APIs
-  compatibles con OpenAI (URL base, campos extra) viven en
-  `infrastructure/providers/profiles.py`; sumar un proveedor compatible es
-  agregar un perfil, y uno con API propia es un adaptador para la capacidad.
+- **Proveedor por perfil, por capacidad y enchufable**: chat y embeddings se
+  configuran por separado (proveedor, clave, URL y modelo). Cada proveedor vive
+  con sus perfiles y adaptador en su módulo (`infrastructure/providers/nvidia.py`)
+  y se registra en `registry.py` con import diferido; sumar uno es un módulo y
+  una entrada, quitarlo es borrar ambos. Los compatibles con OpenAI reutilizan
+  `openai_compatible.py`; uno con API propia implementa su adaptador.
 - **Puertos y adaptadores**: el caso de uso no conoce al proveedor ni al
   modelo. Cambiar de modelo o de proveedor es cambiar configuración y perfil.
 - **Ingesta separada de la consulta**: `ingest` vectoriza y guarda; `ask` carga

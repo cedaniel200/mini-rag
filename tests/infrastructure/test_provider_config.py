@@ -1,7 +1,11 @@
 import pytest
 
 from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
-from mini_rag.infrastructure.providers.profiles import get_chat_profile, get_embedding_profile
+from mini_rag.infrastructure.providers.registry import (
+    get_chat_profile,
+    get_embedding_profile,
+    provider_names,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -131,3 +135,7 @@ def test_profiles_are_looked_up_case_insensitive():
     assert chat.extra == {"chat_template_kwargs": {"enable_thinking": False}}
     assert embeddings.extra["input_type"] == "query"
     assert embeddings.modalities == ("text",)
+
+
+def test_registry_lists_the_providers():
+    assert provider_names() == ("nvidia",)

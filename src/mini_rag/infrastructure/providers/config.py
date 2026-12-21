@@ -8,10 +8,10 @@ específico de cada proveedor vive en su perfil.
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
-from mini_rag.infrastructure.providers.profiles import (
-    ProviderProfile,
+from mini_rag.infrastructure.providers.registry import (
     get_chat_profile,
     get_embedding_profile,
 )
@@ -20,6 +20,17 @@ DEFAULT_PROVIDER = "nvidia"
 DEFAULT_TEMPERATURE = 1.0
 DEFAULT_TOP_P = 0.95
 SHARED_API_KEY_ENV = "MINI_RAG_API_KEY"
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderProfile:
+    """Datos de un proveedor para una capacidad (chat o embeddings)."""
+
+    name: str
+    base_url: str
+    default_model: str
+    extra: Mapping[str, object] = field(default_factory=dict)
+    modalities: tuple[str, ...] = ("text",)
 
 
 @dataclass(frozen=True, slots=True)

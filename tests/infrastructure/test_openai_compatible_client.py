@@ -6,7 +6,7 @@ from mini_rag.infrastructure.providers.openai_compatible import (
     OpenAIChatClient,
     OpenAIEmbeddingClient,
 )
-from mini_rag.infrastructure.providers.profiles import get_chat_profile, get_embedding_profile
+from mini_rag.infrastructure.providers.registry import get_chat_profile, get_embedding_profile
 
 BASE_URL = "https://api.example/v1"
 
