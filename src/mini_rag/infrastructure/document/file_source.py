@@ -15,8 +15,11 @@ class MarkdownFileSource:
     def __init__(self, path: Path) -> None:
         self._path = path
 
+    def name(self) -> str:
+        return self._path.name
+
     def load(self) -> list[Chunk]:
-        return split_markdown(self._path.read_text(encoding="utf-8"), source=self._path.name)
+        return split_markdown(self._path.read_text(encoding="utf-8"), source=self.name())
 
     def digest(self) -> str:
         return hashlib.sha256(self._path.read_bytes()).hexdigest()

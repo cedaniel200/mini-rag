@@ -13,6 +13,13 @@ def test_loads_the_chunks_of_a_file(tmp_path: Path):
     assert all(chunk.source == "documento.md" for chunk in chunks)
 
 
+def test_name_is_the_file_name(tmp_path: Path):
+    document = tmp_path / "documento.md"
+    document.write_text("## Uno\nTexto uno.\n", encoding="utf-8")
+
+    assert MarkdownFileSource(document).name() == "documento.md"
+
+
 def test_digest_is_stable_and_changes_with_the_content(tmp_path: Path):
     document = tmp_path / "documento.md"
     document.write_text("## Uno\nTexto uno.\n", encoding="utf-8")

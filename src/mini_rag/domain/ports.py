@@ -10,11 +10,15 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol
 
-from mini_rag.domain.models import Chunk, RetrievedChunk
+from mini_rag.domain.models import Chunk, IndexRecord, RetrievedChunk
 
 
 class DocumentSource(Protocol):
     """Carga el documento y conoce su versión."""
+
+    def name(self) -> str:
+        """Devuelve el nombre del documento: el origen de sus fragmentos."""
+        ...
 
     def load(self) -> Sequence[Chunk]:
         """Devuelve el documento dividido en fragmentos."""
@@ -46,14 +50,14 @@ class ChunkIndex(Protocol):
 
 
 class IndexManifest(Protocol):
-    """Recuerda qué versión del documento está indexada."""
+    """Recuerda qué documentos y qué modelo generaron el índice."""
 
-    def digest(self) -> str | None:
-        """Devuelve el hash indexado, o ``None`` si todavía no hay índice."""
+    def load(self) -> IndexRecord | None:
+        """Devuelve el registro guardado, o ``None`` si todavía no hay índice."""
         ...
 
-    def save(self, digest: str) -> None:
-        """Guarda el hash del documento recién indexado."""
+    def save(self, record: IndexRecord) -> None:
+        """Guarda el registro del índice recién construido."""
         ...
 
 

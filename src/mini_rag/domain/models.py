@@ -13,6 +13,31 @@ _EMPTY = "no puede estar vacío"
 
 
 @dataclass(frozen=True, slots=True)
+class EmbeddingIdentity:
+    """Proveedor y modelo de embeddings que generan los vectores del índice."""
+
+    provider: str
+    model: str
+
+
+@dataclass(frozen=True, slots=True)
+class IndexedDocument:
+    """Un documento indexado: su origen y el hash de la versión indexada."""
+
+    source: str
+    digest: str
+
+
+@dataclass(frozen=True, slots=True)
+class IndexRecord:
+    """Lo que el manifiesto recuerda del índice guardado."""
+
+    embedding: EmbeddingIdentity
+    dimension: int
+    documents: tuple[IndexedDocument, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Chunk:
     """Un fragmento de un documento, listo para vectorizar.
 
