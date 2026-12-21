@@ -49,17 +49,17 @@ available variables.
 
 The client talks to OpenAI-compatible APIs (chat and embeddings). Chat and
 embeddings are configured separately, so they may use different providers,
-keys, URLs and models:
+keys, URLs and models.
 
-- **Chat**: `MINI_RAG_CHAT_PROVIDER` (default `nvidia`),
-  `MINI_RAG_CHAT_API_KEY`, `MINI_RAG_CHAT_MODEL` and `MINI_RAG_CHAT_BASE_URL`.
+To get started you only need `MINI_RAG_API_KEY`: the default profile is `nvidia`
+(base URL and models come from it). If either side uses another provider or
+key, override it:
+
+- **Chat**: `MINI_RAG_CHAT_PROVIDER`, `MINI_RAG_CHAT_API_KEY`,
+  `MINI_RAG_CHAT_MODEL` and `MINI_RAG_CHAT_BASE_URL`.
 - **Embeddings**: `MINI_RAG_EMBEDDING_PROVIDER`,
   `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` and
   `MINI_RAG_EMBEDDING_BASE_URL`.
-
-If both use the same key, `MINI_RAG_API_KEY` serves both; `NVIDIA_API_KEY` is
-accepted as an alias in the NVIDIA profile. Default URLs and models come from
-the profile: today there is one, `nvidia`.
 
 Adding an OpenAI-compatible provider means adding a profile in
 `infrastructure/providers/profile.py`; the client does not change. A provider

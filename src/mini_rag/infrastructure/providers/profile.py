@@ -19,7 +19,6 @@ class ProviderProfile:
     base_url: str
     default_model: str
     extra: Mapping[str, object] = field(default_factory=dict)
-    legacy_api_key_env: str | None = None
 
 
 CHAT_PROFILES: Mapping[str, ProviderProfile] = {
@@ -28,7 +27,6 @@ CHAT_PROFILES: Mapping[str, ProviderProfile] = {
         base_url="https://integrate.api.nvidia.com/v1",
         default_model="nvidia/nemotron-3.5-super-vl-120b-a12b",
         extra={"chat_template_kwargs": {"enable_thinking": False}},
-        legacy_api_key_env="NVIDIA_API_KEY",
     ),
 }
 
@@ -43,7 +41,6 @@ EMBEDDING_PROFILES: Mapping[str, ProviderProfile] = {
             "encoding_format": "float",
             "truncate": "END",
         },
-        legacy_api_key_env="NVIDIA_API_KEY",
     ),
 }
 

@@ -36,7 +36,7 @@ class ChatConfig:
     @classmethod
     def from_env(cls) -> ChatConfig:
         provider = get_chat_profile(_env("MINI_RAG_CHAT_PROVIDER", DEFAULT_PROVIDER))
-        api_key = _api_key(provider, "MINI_RAG_CHAT_API_KEY")
+        api_key = _api_key("MINI_RAG_CHAT_API_KEY")
         if not api_key:
             raise ValueError(
                 "MINI_RAG_CHAT_API_KEY no está definida. "
@@ -55,8 +55,7 @@ class ChatConfig:
     def model_from_env(cls) -> str:
         """Devuelve el modelo de chat configurado, sin exigir la clave."""
         provider = get_chat_profile(_env("MINI_RAG_CHAT_PROVIDER", DEFAULT_PROVIDER))
-        legacy = _env("MINI_RAG_MODEL", "")
-        return _env("MINI_RAG_CHAT_MODEL", legacy or provider.default_model)
+        return _env("MINI_RAG_CHAT_MODEL", provider.default_model)
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +70,7 @@ class EmbeddingConfig:
     @classmethod
     def from_env(cls) -> EmbeddingConfig:
         provider = get_embedding_profile(_env("MINI_RAG_EMBEDDING_PROVIDER", DEFAULT_PROVIDER))
-        api_key = _api_key(provider, "MINI_RAG_EMBEDDING_API_KEY")
+        api_key = _api_key("MINI_RAG_EMBEDDING_API_KEY")
         if not api_key:
             raise ValueError(
                 "MINI_RAG_EMBEDDING_API_KEY no está definida. "
@@ -85,11 +84,10 @@ class EmbeddingConfig:
         )
 
 
-def _api_key(provider: ProviderProfile, specific_env: str) -> str:
-    """Clave de la capacidad: la suya, la compartida o el alias del perfil."""
-    for name in (specific_env, SHARED_API_KEY_ENV, provider.legacy_api_key_env):
-        if not name:
-            continue
+def _api_key(specific_env: str) -> str:
+    """Clave de la capacidad: la suya o, si no está, la compartida."""
+    same_or_shared = (specific_env, SHARED_API_KEY_ENV)
+    for name in same_or_shared:
         value = os.getenv(name, "").strip()
         if value:
             return value

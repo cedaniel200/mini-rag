@@ -11,7 +11,6 @@ def _clean_env(monkeypatch):
         "MINI_RAG_CHAT_API_KEY",
         "MINI_RAG_CHAT_BASE_URL",
         "MINI_RAG_CHAT_MODEL",
-        "MINI_RAG_MODEL",
         "MINI_RAG_TEMPERATURE",
         "MINI_RAG_TOP_P",
         "MINI_RAG_EMBEDDING_PROVIDER",
@@ -19,7 +18,6 @@ def _clean_env(monkeypatch):
         "MINI_RAG_EMBEDDING_BASE_URL",
         "MINI_RAG_EMBEDDING_MODEL",
         "MINI_RAG_API_KEY",
-        "NVIDIA_API_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -39,14 +37,7 @@ def test_chat_defaults_come_from_the_profile(monkeypatch):
     assert config.top_p == 0.95
 
 
-def test_chat_accepts_the_legacy_nvidia_key(monkeypatch):
-    monkeypatch.setenv("NVIDIA_API_KEY", "clave")
-
-    assert ChatConfig.from_env().api_key == "clave"
-
-
-def test_chat_prefers_its_key_then_the_shared_one_then_the_legacy_one(monkeypatch):
-    monkeypatch.setenv("NVIDIA_API_KEY", "legacy")
+def test_chat_prefers_its_key_over_the_shared_one(monkeypatch):
     monkeypatch.setenv("MINI_RAG_API_KEY", "compartida")
     assert ChatConfig.from_env().api_key == "compartida"
 
@@ -74,12 +65,6 @@ def test_chat_overrides_from_the_environment(monkeypatch):
     assert config.top_p == 0.8
 
 
-def test_chat_model_falls_back_to_the_legacy_model_name(monkeypatch):
-    monkeypatch.setenv("MINI_RAG_MODEL", "legacy/chat")
-
-    assert ChatConfig.model_from_env() == "legacy/chat"
-
-
 def test_chat_rejects_an_unknown_provider(monkeypatch):
     monkeypatch.setenv("MINI_RAG_CHAT_PROVIDER", "otro")
 
@@ -102,12 +87,17 @@ def test_embedding_defaults_come_from_the_profile(monkeypatch):
     assert config.model == "nvidia/nemotron-3.5-embed-8b"
 
 
-def test_embedding_uses_the_shared_and_legacy_key(monkeypatch):
-    monkeypatch.setenv("NVIDIA_API_KEY", "legacy")
-    assert EmbeddingConfig.from_env().api_key == "legacy"
-
+def test_embedding_uses_the_shared_key_when_its_own_is_missing(monkeypatch):
     monkeypatch.setenv("MINI_RAG_API_KEY", "compartida")
+
     assert EmbeddingConfig.from_env().api_key == "compartida"
+
+
+def test_embedding_prefers_its_own_key_over_the_shared_one(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_API_KEY", "compartida")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_API_KEY", "propia")
+
+    assert EmbeddingConfig.from_env().api_key == "propia"
 
 
 def test_embedding_overrides_from_the_environment(monkeypatch):
