@@ -103,16 +103,19 @@ Salida de `trace`:
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "question": "¿Cuánta agua tiene la miel?",
   "answer": "Hola. Según el documento…",
   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "citations": [
     {
       "id": "46191f363bed71b9",
+      "source": "documento.md",
       "section": "Composición",
-      "score": 0.632906,
-      "text": "…"
+      "page": null,
+      "text": "…",
+      "media": [],
+      "score": 0.632906
     }
   ]
 }
@@ -173,10 +176,13 @@ traces/               # trazas de la superficie interna; no se versiona
   hash del documento y es idempotente: si el documento y el modelo de
   embeddings no cambiaron, no vuelve a llamar al modelo.
 - **El índice está atado al documento y al modelo**: el manifiesto
-  (`index/manifest.json`) guarda `documents` (origen y hash de cada documento)
-  y `embedding` (proveedor, modelo y dimensión). Si cambia el documento o el
-  modelo de embeddings, `ingest` reindexa y `ask` lo detecta antes de
-  responder.
+  (`index/manifest.json`) lleva `schema` y guarda `documents` (origen y hash de
+  cada documento) y `embedding` (proveedor, modelo y dimensión). Si cambia el
+  documento, el modelo de embeddings o el esquema, `ingest` reindexa y `ask` lo
+  detecta antes de responder.
+- **Contenido por partes**: cada fragmento guarda `parts` (texto o `MediaRef`);
+  el `id` deriva de origen, sección, página y partes. La cita incluye origen,
+  página y referencias de media; los bytes de media no viven en el dominio.
 - **Tres formatos por fuente**: Markdown (secciones `##`), texto plano
   (párrafos) y PDF (una sección por página). Cada formato es un
   `DocumentSource`; agregar otro es un adaptador nuevo. PDF usa `pypdf` (Python

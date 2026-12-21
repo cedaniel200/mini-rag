@@ -6,7 +6,9 @@ from mini_rag.qa import trace
 
 
 def _answer() -> Answer:
-    citation = Citation(chunk_id="a1b2", section="Composición", text="18 %", score=1.0)
+    citation = Citation(
+        chunk_id="a1b2", source="doc.md", section="Composición", text="18 %", score=1.0
+    )
     return Answer(text="Hola. 18 %.", citations=(citation,))
 
 

@@ -6,7 +6,7 @@ from mini_rag.domain.models import Citation
 
 
 def _citation(section: str) -> Citation:
-    return Citation(chunk_id="x", section=section, text="texto", score=0.5)
+    return Citation(chunk_id="x", source="doc.md", section=section, text="texto", score=0.5)
 
 
 def test_strips_bold_and_inline_code():

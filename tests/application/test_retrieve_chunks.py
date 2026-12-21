@@ -14,8 +14,8 @@ def _index() -> NumpyIndex:
     index = NumpyIndex()
     index.replace(
         [
-            Chunk(source="doc.md", section="Composición", text="18 % de agua."),
-            Chunk(source="doc.md", section="Datos", text="320 variedades."),
+            Chunk.from_text(source="doc.md", section="Composición", text="18 % de agua."),
+            Chunk.from_text(source="doc.md", section="Datos", text="320 variedades."),
         ],
         [[1.0, 0.0], [0.0, 1.0]],
     )

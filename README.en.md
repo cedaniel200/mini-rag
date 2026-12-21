@@ -103,16 +103,19 @@ the chunks, without calling the chat model.
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "question": "How much water does honey contain?",
   "answer": "Hello. According to the document…",
   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "citations": [
     {
       "id": "46191f363bed71b9",
+      "source": "documento.md",
       "section": "Composición",
-      "score": 0.632906,
-      "text": "…"
+      "page": null,
+      "text": "…",
+      "media": [],
+      "score": 0.632906
     }
   ]
 }
@@ -173,10 +176,13 @@ traces/               # traces from the internal surface; not committed
   document hash and is idempotent: if neither the document nor the embedding
   model changed, it does not call the model again.
 - **The index is bound to the document and the model**: the manifest
-  (`index/manifest.json`) stores `documents` (source and hash of each document)
-  and `embedding` (provider, model and dimension). If the document or the
-  embedding model changes, `ingest` reindexes and `ask` detects it before
-  answering.
+  (`index/manifest.json`) carries `schema` and stores `documents` (source and
+  hash of each document) and `embedding` (provider, model and dimension). If the
+  document, the embedding model or the schema changes, `ingest` reindexes and
+  `ask` detects it before answering.
+- **Content in parts**: each chunk stores `parts` (text or `MediaRef`); its `id`
+  derives from source, section, page and parts. Citations include source, page
+  and media references; media bytes do not live in the domain.
 - **Three formats, one source each**: Markdown (`##` sections), plain text
   (paragraphs) and PDF (one section per page). Each format is a
   `DocumentSource`; adding another one is a new adapter. PDF uses `pypdf` (pure

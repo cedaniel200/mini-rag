@@ -27,7 +27,7 @@ def split_markdown(text: str, source: str) -> list[Chunk]:
         end = matches[position + 1].start() if position + 1 < len(matches) else len(text)
         body = text[start:end].strip()
         if body:
-            chunks.append(Chunk(source=source, section=match.group(1).strip(), text=body))
+            chunks.append(Chunk.from_text(source=source, section=match.group(1).strip(), text=body))
     return chunks
 
 
@@ -35,4 +35,4 @@ def _single_chunk(text: str, source: str) -> list[Chunk]:
     body = text.strip()
     if not body:
         return []
-    return [Chunk(source=source, section="Documento", text=body)]
+    return [Chunk.from_text(source=source, section="Documento", text=body)]
