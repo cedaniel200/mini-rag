@@ -2,13 +2,71 @@
 
 from __future__ import annotations
 
+import os
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
 
-from qdrant_client import QdrantClient, models
+try:
+    from qdrant_client import QdrantClient, models
+except ImportError as error:
+    raise ImportError(
+        "Qdrant no está instalado. Instálalo con `uv sync --extra qdrant`."
+    ) from error
 
 from mini_rag.domain.models import Chunk, RetrievedChunk
+from mini_rag.domain.ports import ChunkIndex
 from mini_rag.infrastructure.index.codec import chunk_from_record, chunk_to_record
+
+DEFAULT_QDRANT_COLLECTION = "mini_rag"
+DEFAULT_QDRANT_PATH = "qdrant-data"
+
+
+@dataclass(frozen=True, slots=True)
+class QdrantIndexConfig:
+    """Conexión a Qdrant: servidor (url) o modo local (path)."""
+
+    collection: str = DEFAULT_QDRANT_COLLECTION
+    path: Path | None = None
+    url: str | None = None
+    api_key: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.collection.strip():
+            raise ValueError("la colección de Qdrant no puede estar vacía")
+        if bool(self.url) == bool(self.path):
+            raise ValueError("Qdrant necesita una URL o una ruta local, no ambas")
+
+    @classmethod
+    def from_env(cls) -> QdrantIndexConfig:
+        url = _env("MINI_RAG_QDRANT_URL")
+        api_key = _env("MINI_RAG_QDRANT_API_KEY")
+        collection = _env("MINI_RAG_QDRANT_COLLECTION") or DEFAULT_QDRANT_COLLECTION
+        if url:
+            return cls(collection=collection, url=url, api_key=api_key)
+        path = Path(_env("MINI_RAG_QDRANT_PATH") or DEFAULT_QDRANT_PATH)
+        return cls(collection=collection, path=path)
+
+    def fingerprint(self) -> str:
+        location = self.url or str(self.path)
+        return f"qdrant:{location}:{self.collection}"
+
+
+def config_from_env() -> QdrantIndexConfig:
+    return QdrantIndexConfig.from_env()
+
+
+def create_index(config: QdrantIndexConfig) -> ChunkIndex:
+    if config.url:
+        client = QdrantClient(url=config.url, api_key=config.api_key)
+    else:
+        client = QdrantClient(path=str(config.path))
+    return QdrantIndex(client, collection=config.collection)
+
+
+def _env(name: str) -> str:
+    return os.getenv(name, "").strip()
 
 
 class QdrantIndex:

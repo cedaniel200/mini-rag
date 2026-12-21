@@ -106,13 +106,19 @@ MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
 Necesita la extensión `vector` en la base de datos: el adaptador ejecuta
 `CREATE EXTENSION IF NOT EXISTS vector` y recrea la tabla en `replace`.
 
-Los tres implementan el puerto `ChunkIndex` (`replace` y `search`). El manifiesto
-(`MINI_RAG_MANIFEST_DIR/manifest.json`) guarda el vector store en
-`ingestion_pipeline`: cambiar de vector store obliga a reingestar. Para añadir
-otro (por ejemplo Milvus): implementa `ChunkIndex` en `infrastructure/index/`,
-añade su configuración y una rama en `build_vector_store`, y súmalo a las pruebas
-de contrato (`tests/infrastructure/test_chunk_index_contract.py`). El dominio y
-los casos de uso no cambian.
+Los tres implementan el puerto `ChunkIndex` (`replace` y `search`) y viven cada
+uno en su módulo (`numpy_index.py`, `qdrant_index.py`, `postgres_index.py`) con
+su configuración y su adaptador; `registry.py` los carga de forma diferida. El
+manifiesto (`MINI_RAG_MANIFEST_DIR/manifest.json`) guarda el vector store en
+`ingestion_pipeline`: cambiar de vector store obliga a reingestar.
+
+Para añadir otro (por ejemplo Milvus): crea un módulo en
+`infrastructure/index/` que exponga `config_from_env()` y `create_index(config)`
+con su configuración y adaptador, añade su entrada en
+`infrastructure/index/registry.py` y súmalo a las pruebas de contrato
+(`tests/infrastructure/test_chunk_index_contract.py`). Para quitar un store basta
+borrar su módulo y su entrada del registro. El dominio y los casos de uso no
+cambian.
 
 ## Uso
 
@@ -209,10 +215,12 @@ traces/               # trazas de la superficie interna; no se versiona
 
 - **Vector store intercambiable**: `ChunkIndex` (`replace`/`search`) tiene tres
   implementaciones: `NumpyIndex` (por defecto, sin servicios), `QdrantIndex` y
-  `PostgresIndex` con `pgvector` (opcionales). `MINI_RAG_VECTOR_STORE` elige y
-  el vector store queda en `ingestion_pipeline`; cambiarlo obliga a reingestar.
-  Añadir otro (p. ej. Milvus) es un adaptador nuevo y una rama en la fábrica; las
-  pruebas de contrato se ejecutan contra todos.
+  `PostgresIndex` con `pgvector` (opcionales). Cada una vive con su
+  configuración y adaptador en su módulo y se registra en `index/registry.py`
+  con import diferido. `MINI_RAG_VECTOR_STORE` elige y el vector store queda en
+  `ingestion_pipeline`; cambiarlo obliga a reingestar. Añadir otro (p. ej.
+  Milvus) es un módulo nuevo + una entrada en el registro; quitarlo es borrar
+  módulo y entrada. Las pruebas de contrato se ejecutan contra todos.
 - **Proveedor por perfil y por capacidad**: chat y embeddings se configuran
   por separado (proveedor, clave, URL y modelo). Las diferencias entre APIs
   compatibles con OpenAI (URL base, campos extra) viven en

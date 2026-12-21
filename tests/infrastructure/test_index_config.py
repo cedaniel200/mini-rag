@@ -2,15 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from mini_rag.infrastructure.index.config import (
-    ManifestConfig,
-    NumpyIndexConfig,
-    PostgresVectorStoreConfig,
-    QdrantIndexConfig,
-    VectorStoreConfig,
-)
+from mini_rag.infrastructure.index.config import ManifestConfig, VectorStoreConfig
 from mini_rag.infrastructure.index.factory import build_vector_store
-from mini_rag.infrastructure.index.numpy_index import NumpyIndex
+from mini_rag.infrastructure.index.numpy_index import NumpyIndex, NumpyIndexConfig
+from mini_rag.infrastructure.index.registry import store_names
 
 
 @pytest.fixture(autouse=True)
@@ -38,6 +33,10 @@ def test_defaults_to_numpy(monkeypatch):
     assert config.fingerprint() == "numpy"
 
 
+def test_registry_lists_the_three_stores():
+    assert store_names() == ("numpy", "qdrant", "postgres")
+
+
 def test_manifest_dir_defaults_to_index(monkeypatch):
     monkeypatch.delenv("MINI_RAG_MANIFEST_DIR", raising=False)
 
@@ -53,6 +52,7 @@ def test_manifest_dir_is_independent_of_numpy(monkeypatch, tmp_path: Path):
 
 
 def test_reads_qdrant_from_the_environment(monkeypatch, tmp_path: Path):
+    pytest.importorskip("qdrant_client")
     monkeypatch.setenv("MINI_RAG_VECTOR_STORE", " QDRANT ")
     monkeypatch.setenv("MINI_RAG_QDRANT_PATH", str(tmp_path / "qdrant"))
     monkeypatch.setenv("MINI_RAG_QDRANT_COLLECTION", "miproyecto")
@@ -60,12 +60,13 @@ def test_reads_qdrant_from_the_environment(monkeypatch, tmp_path: Path):
     config = VectorStoreConfig.from_env()
 
     assert config.store == "qdrant"
-    assert config.qdrant.path == tmp_path / "qdrant"
-    assert config.qdrant.url is None
     assert config.fingerprint() == f"qdrant:{tmp_path / 'qdrant'}:miproyecto"
 
 
 def test_qdrant_url_disables_local_path(monkeypatch):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.index.qdrant_index import QdrantIndexConfig
+
     monkeypatch.setenv("MINI_RAG_QDRANT_URL", "http://localhost:6333")
     monkeypatch.setenv("MINI_RAG_QDRANT_API_KEY", "clave")
 
@@ -77,39 +78,40 @@ def test_qdrant_url_disables_local_path(monkeypatch):
 
 
 def test_qdrant_rejects_url_and_path_together(tmp_path: Path):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.index.qdrant_index import QdrantIndexConfig
+
     with pytest.raises(ValueError):
         QdrantIndexConfig(path=tmp_path, url="http://localhost:6333")
 
 
-def _config(store: str, tmp_path: Path) -> VectorStoreConfig:
-    return VectorStoreConfig(
-        store=store,
-        numpy=NumpyIndexConfig(tmp_path / "index"),
-        qdrant=QdrantIndexConfig(path=tmp_path / "qdrant"),
-        postgres=PostgresVectorStoreConfig(),
-    )
+def test_builds_numpy(monkeypatch, tmp_path: Path):
+    monkeypatch.setenv("MINI_RAG_INDEX_DIR", str(tmp_path / "index"))
+
+    assert isinstance(build_vector_store(VectorStoreConfig(store="numpy")), NumpyIndex)
 
 
-def test_builds_numpy(tmp_path: Path):
-    assert isinstance(build_vector_store(_config("numpy", tmp_path)), NumpyIndex)
-
-
-def test_builds_qdrant(tmp_path: Path):
+def test_builds_qdrant(monkeypatch, tmp_path: Path):
     pytest.importorskip("qdrant_client")
     from mini_rag.infrastructure.index.qdrant_index import QdrantIndex
 
-    index = build_vector_store(_config("qdrant", tmp_path))
+    monkeypatch.setenv("MINI_RAG_QDRANT_PATH", str(tmp_path / "qdrant"))
+
+    index = build_vector_store(VectorStoreConfig(store="qdrant"))
 
     assert isinstance(index, QdrantIndex)
     index.close()
 
 
-def test_rejects_an_unknown_store(tmp_path: Path):
+def test_rejects_an_unknown_store():
     with pytest.raises(ValueError, match="numpy"):
-        build_vector_store(_config("otro", tmp_path))
+        build_vector_store(VectorStoreConfig(store="otro"))
 
 
 def test_postgres_defaults(monkeypatch):
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.index.postgres_index import PostgresVectorStoreConfig
+
     monkeypatch.delenv("MINI_RAG_POSTGRES_URL", raising=False)
     monkeypatch.delenv("MINI_RAG_POSTGRES_TABLE", raising=False)
 
@@ -120,30 +122,33 @@ def test_postgres_defaults(monkeypatch):
 
 
 def test_reads_postgres_from_the_environment(monkeypatch):
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.index.postgres_index import PostgresVectorStoreConfig
+
     monkeypatch.setenv("MINI_RAG_VECTOR_STORE", "postgres")
     monkeypatch.setenv("MINI_RAG_POSTGRES_URL", "postgresql://user:secret@localhost:5432/db")
     monkeypatch.setenv("MINI_RAG_POSTGRES_TABLE", "chunks")
 
-    config = VectorStoreConfig.from_env()
+    store_config = VectorStoreConfig.from_env()
+    pg_config = PostgresVectorStoreConfig.from_env()
 
-    assert config.postgres.url == "postgresql://user:secret@localhost:5432/db"
-    assert config.postgres.table == "chunks"
-    assert config.fingerprint().startswith("postgres:chunks:")
-    assert "secret" not in config.fingerprint()
+    assert store_config.store == "postgres"
+    assert pg_config.url == "postgresql://user:secret@localhost:5432/db"
+    assert pg_config.table == "chunks"
+    assert store_config.fingerprint().startswith("postgres:chunks:")
+    assert "secret" not in store_config.fingerprint()
 
 
 def test_postgres_rejects_an_invalid_table_name():
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.index.postgres_index import PostgresVectorStoreConfig
+
     with pytest.raises(ValueError):
         PostgresVectorStoreConfig(table="mini; drop table")
 
 
-def test_postgres_build_requires_the_url(tmp_path: Path):
-    config = VectorStoreConfig(
-        store="postgres",
-        numpy=NumpyIndexConfig(tmp_path / "index"),
-        qdrant=QdrantIndexConfig(path=tmp_path / "qdrant"),
-        postgres=PostgresVectorStoreConfig(),
-    )
+def test_postgres_build_requires_the_url():
+    pytest.importorskip("psycopg")
 
     with pytest.raises(ValueError, match="MINI_RAG_POSTGRES_URL"):
-        build_vector_store(config)
+        build_vector_store(VectorStoreConfig(store="postgres"))
