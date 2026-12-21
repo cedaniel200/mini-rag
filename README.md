@@ -30,7 +30,7 @@ guardado y no vuelven a vectorizar.
 
 - Python 3.11 o superior
 - [uv](https://docs.astral.sh/uv/)
-- Una clave de API de [NVIDIA Build](https://build.nvidia.com)
+- Una clave de API compatible con OpenAI (por defecto, de [NVIDIA Build](https://build.nvidia.com))
 
 ## Puesta en marcha
 
@@ -38,12 +38,33 @@ guardado y no vuelven a vectorizar.
 git clone https://github.com/cedaniel200/mini-rag.git
 cd mini-rag
 uv sync --all-extras
-cp .env.example .env      # completa NVIDIA_API_KEY
+cp .env.example .env      # completa MINI_RAG_API_KEY
 uv run python app.py ingest
 ```
 
 `.env` no se versiona: contiene la clave. `.env.example` sí, y documenta las
 variables disponibles.
+
+## Proveedores
+
+El cliente habla con APIs compatibles con OpenAI (chat y embeddings). Chat y
+embeddings se configuran por separado, así que pueden usar proveedores, claves,
+URLs y modelos distintos.
+
+Para empezar basta con `MINI_RAG_API_KEY`: el perfil por defecto es `nvidia`
+(URL base y modelos salen de ahí). Si alguno usa otro proveedor o clave, se
+sobrescribe:
+
+- **Chat**: `MINI_RAG_CHAT_PROVIDER`, `MINI_RAG_CHAT_API_KEY`,
+  `MINI_RAG_CHAT_MODEL` y `MINI_RAG_CHAT_BASE_URL`.
+- **Embeddings**: `MINI_RAG_EMBEDDING_PROVIDER`,
+  `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` y
+  `MINI_RAG_EMBEDDING_BASE_URL`.
+
+Agregar un proveedor compatible es agregar un perfil en
+`infrastructure/providers/profiles.py`; el cliente no cambia. Un proveedor con
+API propia (no compatible con OpenAI) sería un adaptador nuevo para la capacidad
+que corresponda (chat o embeddings).
 
 ## Uso
 
@@ -121,7 +142,7 @@ documento anterior.
 src/mini_rag/
 ├── domain/           # modelos y puertos, sin dependencias
 ├── application/      # casos de uso: ingesta, recuperación y consulta
-├── infrastructure/   # NVIDIA, numpy, lectura de archivos
+├── infrastructure/   # proveedores de modelos, numpy, lectura de archivos
 └── qa/               # comandos internos: traza y recuperación
 docs/                 # ejemplo visual de la CLI
 scripts/              # prepara la rama de práctica
@@ -136,8 +157,13 @@ traces/               # trazas de la superficie interna; no se versiona
 - **numpy en memoria** en lugar de una base vectorial. El documento es pequeño y
   así el ranking se entiende leyendo el código. Una base vectorial ligera es la
   mejora pendiente.
-- **Puertos y adaptadores**: el caso de uso no conoce NVIDIA. Cambiar de
-  proveedor es cambiar un archivo de `infrastructure`.
+- **Proveedor por perfil y por capacidad**: chat y embeddings se configuran
+  por separado (proveedor, clave, URL y modelo). Las diferencias entre APIs
+  compatibles con OpenAI (URL base, campos extra) viven en
+  `infrastructure/providers/profiles.py`; sumar un proveedor compatible es
+  agregar un perfil, y uno con API propia es un adaptador para la capacidad.
+- **Puertos y adaptadores**: el caso de uso no conoce al proveedor ni al
+  modelo. Cambiar de modelo o de proveedor es cambiar configuración y perfil.
 - **Ingesta separada de la consulta**: `ingest` vectoriza y guarda; `ask` carga
   el índice. Evita vectorizar el documento en cada pregunta.
 - **El índice es un artefacto**: `index/` no se versiona. La ingesta guarda el
@@ -147,8 +173,9 @@ traces/               # trazas de la superficie interna; no se versiona
   embeddings deja vectores de espacios distintos. Hay que reingestar, y el
   índice no lo detecta solo.
 - **Modelo de chat sin razonamiento**: Nemotron 3.5 Super puede razonar antes
-  de responder; se apaga con `MINI_RAG_ENABLE_THINKING=false` para que la
-  respuesta sea directa y respete el saludo, el contenido y la despedida.
+  de responder; el perfil de NVIDIA lo apaga con
+  `chat_template_kwargs.enable_thinking=false` para que la respuesta sea
+  directa y respete el saludo, el contenido y la despedida.
 - **Id derivado del contenido**: cada fragmento identifica origen, sección y
   texto. Reingestar no duplica, y es la clave del *upsert* futuro en una base.
 - **Embeddings de 32 768 tokens**: el modelo de embeddings trunca las entradas
@@ -189,8 +216,9 @@ así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
 ## CI
 
 - `ci.yml`: lint, formato y pruebas en cada push y PR. No usa secretos.
-- `ingest.yml`: reindexa cuando cambia el documento o el código, con la clave en
-  un secreto, y deja el índice como artefacto.
+- `ingest.yml`: reindexa cuando cambia el documento o el código. Usa el secreto
+  `MINI_RAG_API_KEY` (Settings → Secrets and variables → Actions) y deja el
+  índice como artefacto.
 
 ## Limitaciones
 

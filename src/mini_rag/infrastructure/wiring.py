@@ -14,8 +14,11 @@ from mini_rag.infrastructure.document.file_source import MarkdownFileSource
 from mini_rag.infrastructure.index.config import NumpyIndexConfig
 from mini_rag.infrastructure.index.manifest import JsonManifest
 from mini_rag.infrastructure.index.numpy_index import NumpyIndex
-from mini_rag.infrastructure.nvidia.client import NvidiaClient
-from mini_rag.infrastructure.nvidia.config import NvidiaConfig
+from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
+from mini_rag.infrastructure.providers.openai_compatible import (
+    OpenAIChatClient,
+    OpenAIEmbeddingClient,
+)
 from mini_rag.infrastructure.settings import Settings
 
 
@@ -24,7 +27,7 @@ def build_ingest(settings: Settings) -> IngestDocument:
     index_dir = NumpyIndexConfig.from_env().path
     return IngestDocument(
         source=MarkdownFileSource(MarkdownSourceConfig.from_env().path),
-        embedder=NvidiaClient.from_config(NvidiaConfig.from_env()),
+        embedder=OpenAIEmbeddingClient.from_config(EmbeddingConfig.from_env()),
         index=NumpyIndex(index_dir),
         manifest=JsonManifest(index_dir),
     )
@@ -32,11 +35,10 @@ def build_ingest(settings: Settings) -> IngestDocument:
 
 def build_ask(settings: Settings) -> AskQuestion:
     """Caso de uso que responde con el índice guardado."""
-    client = NvidiaClient.from_config(NvidiaConfig.from_env())
     return AskQuestion(
         index=NumpyIndex(NumpyIndexConfig.from_env().path),
-        embedder=client,
-        model=client,
+        embedder=OpenAIEmbeddingClient.from_config(EmbeddingConfig.from_env()),
+        model=OpenAIChatClient.from_config(ChatConfig.from_env()),
         top_k=settings.top_k,
     )
 
@@ -45,7 +47,7 @@ def build_retrieve(settings: Settings) -> RetrieveChunks:
     """Caso de uso que recupera fragmentos, sin llamar al modelo."""
     return RetrieveChunks(
         index=NumpyIndex(NumpyIndexConfig.from_env().path),
-        embedder=NvidiaClient.from_config(NvidiaConfig.from_env()),
+        embedder=OpenAIEmbeddingClient.from_config(EmbeddingConfig.from_env()),
         top_k=settings.top_k,
     )
 
