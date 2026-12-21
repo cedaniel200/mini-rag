@@ -8,7 +8,7 @@ from mini_rag.domain.models import (
     IndexRecord,
     IngestionStep,
 )
-from mini_rag.infrastructure.document.chunkers import BlocksChunker
+from mini_rag.infrastructure.document.chunkers import BlocksChunker, SizeLimitedChunker
 
 
 class FakeSource:
@@ -112,6 +112,27 @@ def test_indexes_several_documents_together():
             IndexedDocument(source="dos.txt", digest="hash-2"),
         ]
     )
+
+
+def test_uses_the_configured_chunker():
+    index = FakeIndex()
+    embedder = FakeEmbedder()
+    manifest = FakeManifest()
+    chunker = SizeLimitedChunker(max_chars=5, overlap=0)
+    app = IngestDocument(
+        [FakeSource([_block(text="abcdefghij")])],
+        chunker,
+        embedder,
+        index,
+        manifest,
+        EMBEDDING,
+        (PipelineStep(name="chunker", fingerprint=chunker.fingerprint()),),
+    )
+
+    count = app()
+
+    assert count == 2
+    assert embedder.calls == [(["abcde", "fghij"], "passage")]
 
 
 def test_skips_when_the_documents_chunker_and_model_are_current():

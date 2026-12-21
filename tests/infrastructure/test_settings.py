@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from mini_rag.infrastructure.document.config import DocumentSourceConfig
+from mini_rag.infrastructure.document.config import ChunkerConfig, DocumentSourceConfig
 from mini_rag.infrastructure.index.config import NumpyIndexConfig
 from mini_rag.infrastructure.settings import Settings
 
@@ -62,3 +62,29 @@ def test_document_rejects_duplicate_names(monkeypatch):
 
     with pytest.raises(ValueError, match="mismo nombre"):
         DocumentSourceConfig.from_env()
+
+
+def test_chunker_defaults_to_size_with_overlap(monkeypatch):
+    for name in ("MINI_RAG_CHUNKER", "MINI_RAG_CHUNK_MAX_CHARS", "MINI_RAG_CHUNK_OVERLAP"):
+        monkeypatch.delenv(name, raising=False)
+
+    config = ChunkerConfig.from_env()
+
+    assert (config.strategy, config.max_chars, config.overlap) == ("size", 1800, 180)
+
+
+def test_chunker_reads_its_values_from_the_environment(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_CHUNKER", " BLOCKS ")
+    monkeypatch.setenv("MINI_RAG_CHUNK_MAX_CHARS", "800")
+    monkeypatch.setenv("MINI_RAG_CHUNK_OVERLAP", "80")
+
+    config = ChunkerConfig.from_env()
+
+    assert (config.strategy, config.max_chars, config.overlap) == ("blocks", 800, 80)
+
+
+def test_chunker_rejects_a_non_integer_size(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_CHUNK_MAX_CHARS", "mucho")
+
+    with pytest.raises(ValueError, match="entero"):
+        ChunkerConfig.from_env()
