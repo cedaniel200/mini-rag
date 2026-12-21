@@ -20,6 +20,10 @@ dev = [
 qdrant = [
     "qdrant-client>=1.20.1",
 ]
+postgres = [
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.10",
+]
 
 [project.scripts]
 mini-rag = "mini_rag.cli:main"
