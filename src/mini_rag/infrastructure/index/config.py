@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_VECTOR_STORE = "numpy"
-DEFAULT_INDEX_DIR = "index"
+DEFAULT_NUMPY_INDEX_DIR = "index"
 DEFAULT_QDRANT_COLLECTION = "mini_rag"
 DEFAULT_QDRANT_PATH = "qdrant-data"
 
@@ -20,7 +20,7 @@ class NumpyIndexConfig:
 
     @classmethod
     def from_env(cls) -> NumpyIndexConfig:
-        return cls(path=Path(os.getenv("MINI_RAG_INDEX_DIR", DEFAULT_INDEX_DIR)))
+        return cls(path=Path(os.getenv("MINI_RAG_INDEX_DIR", DEFAULT_NUMPY_INDEX_DIR)))
 
 
 @dataclass(frozen=True, slots=True)
