@@ -7,7 +7,8 @@ proveedor (URL base y campos extra del payload) viene del perfil, no de aquí.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import json
+from collections.abc import Iterator, Mapping, Sequence
 
 import requests
 
@@ -80,6 +81,36 @@ class OpenAIChatClient(_OpenAICompatibleHttp):
 
     def complete(self, prompt: str) -> str:
         """Devuelve el mensaje del asistente para el prompt."""
+        data = self._post("/chat/completions", self._payload(prompt))
+        return data["choices"][0]["message"]["content"].strip()
+
+    def stream(self, prompt: str) -> Iterator[str]:
+        """Devuelve la respuesta en el orden en que llega (SSE del proveedor)."""
+        payload = self._payload(prompt, stream=True)
+        with self._session.post(
+            f"{self._base_url}/chat/completions",
+            json=payload,
+            headers={"Authorization": f"Bearer {self._api_key}"},
+            timeout=self._timeout,
+            stream=True,
+        ) as response:
+            try:
+                response.raise_for_status()
+            except requests.HTTPError as error:
+                raise requests.HTTPError(f"{error} — {response.text}", response=response) from error
+            for line in response.iter_lines(decode_unicode=True):
+                if not line or not line.startswith("data:"):
+                    continue
+                data = line.removeprefix("data:").strip()
+                if data == "[DONE]":
+                    break
+                chunk = json.loads(data)
+                delta = chunk["choices"][0].get("delta") or {}
+                content = delta.get("content")
+                if content:
+                    yield content
+
+    def _payload(self, prompt: str, *, stream: bool = False) -> dict:
         payload = {
             "model": self._model,
             "messages": [{"role": "user", "content": prompt}],
@@ -88,8 +119,9 @@ class OpenAIChatClient(_OpenAICompatibleHttp):
             "max_tokens": 512,
             **self._extra,
         }
-        data = self._post("/chat/completions", payload)
-        return data["choices"][0]["message"]["content"].strip()
+        if stream:
+            payload["stream"] = True
+        return payload
 
 
 class OpenAIEmbeddingClient(_OpenAICompatibleHttp):

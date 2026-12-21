@@ -177,3 +177,65 @@ def test_includes_the_response_body_when_the_embedding_api_fails():
 def test_embeddings_reject_an_empty_api_key():
     with pytest.raises(ValueError):
         OpenAIEmbeddingClient("   ", "embed", BASE_URL)
+
+
+class FakeStreamResponse(FakeResponse):
+    def __init__(self, lines, status_code=200, text=""):
+        super().__init__({}, status_code, text)
+        self._lines = lines
+
+    def iter_lines(self, decode_unicode=False):
+        return iter(self._lines)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class FakeStreamSession(FakeSession):
+    def __init__(self, lines, status_code=200, text=""):
+        super().__init__({}, status_code, text)
+        self._lines = lines
+
+    def post(self, url, json=None, headers=None, timeout=None, stream=False):
+        self.calls.append({"url": url, "json": json, "headers": headers, "stream": stream})
+        return FakeStreamResponse(self._lines, self.status_code, self.text)
+
+
+def test_stream_yields_the_delta_content():
+    lines = [
+        'data: {"choices": [{"delta": {"content": "Hola"}}]}',
+        "",
+        'data: {"choices": [{"delta": {"content": " mundo"}}]}',
+        "data: [DONE]",
+    ]
+    session = FakeStreamSession(lines)
+
+    chunks = list(_chat(session).stream("prompt"))
+
+    assert chunks == ["Hola", " mundo"]
+    assert session.calls[0]["stream"] is True
+    assert session.calls[0]["json"]["stream"] is True
+    assert session.calls[0]["url"] == f"{BASE_URL}/chat/completions"
+
+
+def test_stream_ignores_chunks_without_content():
+    lines = [
+        'data: {"choices": [{"delta": {"role": "assistant"}}]}',
+        'data: {"choices": [{"delta": {"content": "Hola"}}]}',
+        "data: [DONE]",
+    ]
+    session = FakeStreamSession(lines)
+
+    assert list(_chat(session).stream("prompt")) == ["Hola"]
+
+
+def test_stream_includes_the_response_body_when_the_api_fails():
+    session = FakeStreamSession([], status_code=400, text='{"detail": "bad request"}')
+
+    with pytest.raises(requests.HTTPError) as error:
+        list(_chat(session).stream("prompt"))
+
+    assert "bad request" in str(error.value)
