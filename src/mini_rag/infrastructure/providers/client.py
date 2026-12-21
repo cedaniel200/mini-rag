@@ -1,35 +1,34 @@
-"""Cliente de la API de NVIDIA.
+"""Cliente para APIs compatibles con la de OpenAI.
 
-El endpoint es compatible con el de OpenAI, así que el mismo cliente cubre los
-dos puertos: ``Embedder`` para la recuperación y ``LanguageModel`` para la
-respuesta.
+El mismo cliente cubre los dos puertos: ``Embedder`` para la recuperación y
+``LanguageModel`` para la respuesta. Los caprichos de cada proveedor (URL base
+y campos extra del payload) vienen del perfil, no de este archivo.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import requests
 
-from mini_rag.infrastructure.nvidia.config import NvidiaConfig
-
-BASE_URL = "https://integrate.api.nvidia.com/v1"
+from mini_rag.infrastructure.providers.config import ClientConfig
 
 
-class NvidiaClient:
-    """Envoltorio pequeño sobre los dos endpoints que necesita la app."""
+class OpenAICompatibleClient:
+    """Envoltorio pequeño sobre /embeddings y /chat/completions."""
 
     def __init__(
         self,
         api_key: str,
         chat_model: str,
         embedding_model: str,
-        base_url: str = BASE_URL,
+        base_url: str,
+        chat_extra: Mapping[str, object] | None = None,
+        embedding_extra: Mapping[str, object] | None = None,
         session: requests.Session | None = None,
         timeout: float = 60.0,
         temperature: float = 1.0,
         top_p: float = 0.95,
-        enable_thinking: bool = False,
     ) -> None:
         if not api_key.strip():
             raise ValueError("la clave de API no puede estar vacía")
@@ -37,22 +36,25 @@ class NvidiaClient:
         self._chat_model = chat_model
         self._embedding_model = embedding_model
         self._base_url = base_url.rstrip("/")
+        self._chat_extra = dict(chat_extra or {})
+        self._embedding_extra = dict(embedding_extra or {})
         self._session = session or requests.Session()
         self._timeout = timeout
         self._temperature = temperature
         self._top_p = top_p
-        self._enable_thinking = enable_thinking
 
     @classmethod
-    def from_config(cls, config: NvidiaConfig) -> NvidiaClient:
-        """Construye el cliente a partir de su configuración."""
+    def from_config(cls, config: ClientConfig) -> OpenAICompatibleClient:
+        """Construye el cliente a partir de la configuración y su perfil."""
         return cls(
             api_key=config.api_key,
             chat_model=config.chat_model,
             embedding_model=config.embedding_model,
+            base_url=config.base_url,
+            chat_extra=config.provider.chat_extra,
+            embedding_extra=config.provider.embedding_extra,
             temperature=config.temperature,
             top_p=config.top_p,
-            enable_thinking=config.enable_thinking,
         )
 
     def embed(self, texts: Sequence[str], input_type: str = "query") -> list[list[float]]:
@@ -60,11 +62,10 @@ class NvidiaClient:
         payload = {
             "model": self._embedding_model,
             "input": list(texts),
-            "input_type": input_type,
-            "modality": "text",
-            "encoding_format": "float",
-            "truncate": "END",
+            **self._embedding_extra,
         }
+        if "input_type" in payload:
+            payload["input_type"] = input_type
         data = self._post("/embeddings", payload)
         return [item["embedding"] for item in data["data"]]
 
@@ -76,7 +77,7 @@ class NvidiaClient:
             "temperature": self._temperature,
             "top_p": self._top_p,
             "max_tokens": 512,
-            "chat_template_kwargs": {"enable_thinking": self._enable_thinking},
+            **self._chat_extra,
         }
         data = self._post("/chat/completions", payload)
         return data["choices"][0]["message"]["content"].strip()

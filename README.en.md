@@ -30,7 +30,7 @@ not embed the document again.
 
 - Python 3.11 or newer
 - [uv](https://docs.astral.sh/uv/)
-- An API key from [NVIDIA Build](https://build.nvidia.com)
+- An OpenAI-compatible API key (by default, from [NVIDIA Build](https://build.nvidia.com))
 
 ## Getting started
 
@@ -38,12 +38,23 @@ not embed the document again.
 git clone https://github.com/cedaniel200/mini-rag.git
 cd mini-rag
 uv sync --all-extras
-cp .env.example .env      # fill in NVIDIA_API_KEY
+cp .env.example .env      # fill in MINI_RAG_API_KEY
 uv run python app.py ingest
 ```
 
 `.env` is not committed: it holds the key. `.env.example` is, and documents the
 available variables.
+
+## Providers
+
+The client talks to any OpenAI-compatible API (chat and embeddings). The
+provider is chosen with `MINI_RAG_PROVIDER`; today there is one profile,
+`nvidia`, which sets the base URL, default models and the extra payload fields
+NVIDIA needs. `MINI_RAG_API_KEY` holds the key (`NVIDIA_API_KEY` is accepted as
+an alias) and `MINI_RAG_BASE_URL` overrides the URL.
+
+Adding a provider means adding a profile in
+`infrastructure/providers/profile.py`; the client does not change.
 
 ## Usage
 
@@ -121,7 +132,7 @@ document.
 src/mini_rag/
 ├── domain/           # models and ports, no dependencies
 ├── application/      # use cases: ingestion, retrieval and query
-├── infrastructure/   # NVIDIA, numpy, file reading
+├── infrastructure/   # model providers, numpy, file reading
 └── qa/               # internal commands: trace and retrieval
 docs/                 # terminal example for the README
 scripts/              # prepares the practice branch
@@ -136,8 +147,12 @@ traces/               # traces from the internal surface; not committed
 - **numpy in memory** instead of a vector database. The document is small and
   this keeps the ranking readable in code. A lightweight vector database is the
   pending improvement.
-- **Ports and adapters**: the use case does not know about NVIDIA. Switching
-  providers means changing one file in `infrastructure`.
+- **A profile per provider**: the differences between OpenAI-compatible APIs
+  (base URL, extra payload fields) live in
+  `infrastructure/providers/profile.py`. The client knows no providers; adding
+  one is adding a profile.
+- **Ports and adapters**: the use case knows neither the provider nor the
+  model. Switching model or provider is changing configuration and a profile.
 - **Ingestion separated from query**: `ingest` embeds and saves; `ask` loads the
   index. It avoids embedding the document on every question.
 - **The index is an artifact**: `index/` is not committed. Ingestion stores the
@@ -147,8 +162,9 @@ traces/               # traces from the internal surface; not committed
   model leaves vectors from different spaces. You must re-ingest, and the index
   does not detect it on its own.
 - **Chat model without reasoning**: Nemotron 3.5 Super can reason before
-  answering; it is disabled with `MINI_RAG_ENABLE_THINKING=false` so the reply
-  is direct and keeps the greeting, the answer and the goodbye separate.
+  answering; the NVIDIA profile disables it with
+  `chat_template_kwargs.enable_thinking=false` so the reply is direct and keeps
+  the greeting, the answer and the goodbye separate.
 - **Content-derived id**: each chunk identifies source, section and text.
   Re-ingesting does not duplicate, and it is the key for the future *upsert* in
   a database.

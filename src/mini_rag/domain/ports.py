@@ -1,7 +1,7 @@
 """Puertos de los que depende la aplicación.
 
-Cada puerto es un contrato pequeño. Los adaptadores (NVIDIA, índice en
-memoria, lectura de archivos) viven en ``infrastructure`` y se pueden cambiar
+Cada puerto es un contrato pequeño. Los adaptadores (proveedor de modelos,
+ índice en memoria, lectura de archivos) viven en ``infrastructure`` y se pueden cambiar
 sin tocar el caso de uso.
 """
 

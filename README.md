@@ -30,7 +30,7 @@ guardado y no vuelven a vectorizar.
 
 - Python 3.11 o superior
 - [uv](https://docs.astral.sh/uv/)
-- Una clave de API de [NVIDIA Build](https://build.nvidia.com)
+- Una clave de API compatible con OpenAI (por defecto, de [NVIDIA Build](https://build.nvidia.com))
 
 ## Puesta en marcha
 
@@ -38,12 +38,23 @@ guardado y no vuelven a vectorizar.
 git clone https://github.com/cedaniel200/mini-rag.git
 cd mini-rag
 uv sync --all-extras
-cp .env.example .env      # completa NVIDIA_API_KEY
+cp .env.example .env      # completa MINI_RAG_API_KEY
 uv run python app.py ingest
 ```
 
 `.env` no se versiona: contiene la clave. `.env.example` sí, y documenta las
 variables disponibles.
+
+## Proveedores
+
+El cliente habla con cualquier API compatible con OpenAI (chat y embeddings).
+El proveedor se elige con `MINI_RAG_PROVIDER`; hoy existe el perfil `nvidia`,
+que fija la URL base, los modelos por defecto y los campos extra que necesita.
+`MINI_RAG_API_KEY` lleva la clave (se acepta `NVIDIA_API_KEY` como alias) y
+`MINI_RAG_BASE_URL` sobrescribe la URL.
+
+Agregar un proveedor es agregar un perfil en
+`infrastructure/providers/profile.py`; el cliente no cambia.
 
 ## Uso
 
@@ -121,7 +132,7 @@ documento anterior.
 src/mini_rag/
 ├── domain/           # modelos y puertos, sin dependencias
 ├── application/      # casos de uso: ingesta, recuperación y consulta
-├── infrastructure/   # NVIDIA, numpy, lectura de archivos
+├── infrastructure/   # proveedores de modelos, numpy, lectura de archivos
 └── qa/               # comandos internos: traza y recuperación
 docs/                 # ejemplo visual de la CLI
 scripts/              # prepara la rama de práctica
@@ -136,8 +147,12 @@ traces/               # trazas de la superficie interna; no se versiona
 - **numpy en memoria** en lugar de una base vectorial. El documento es pequeño y
   así el ranking se entiende leyendo el código. Una base vectorial ligera es la
   mejora pendiente.
-- **Puertos y adaptadores**: el caso de uso no conoce NVIDIA. Cambiar de
-  proveedor es cambiar un archivo de `infrastructure`.
+- **Proveedor por perfil**: las diferencias entre APIs compatibles con OpenAI
+  (URL base, campos extra del payload) viven en
+  `infrastructure/providers/profile.py`. El cliente no conoce proveedores;
+  agregar uno es agregar un perfil.
+- **Puertos y adaptadores**: el caso de uso no conoce al proveedor ni al
+  modelo. Cambiar de modelo o de proveedor es cambiar configuración y perfil.
 - **Ingesta separada de la consulta**: `ingest` vectoriza y guarda; `ask` carga
   el índice. Evita vectorizar el documento en cada pregunta.
 - **El índice es un artefacto**: `index/` no se versiona. La ingesta guarda el
@@ -147,8 +162,9 @@ traces/               # trazas de la superficie interna; no se versiona
   embeddings deja vectores de espacios distintos. Hay que reingestar, y el
   índice no lo detecta solo.
 - **Modelo de chat sin razonamiento**: Nemotron 3.5 Super puede razonar antes
-  de responder; se apaga con `MINI_RAG_ENABLE_THINKING=false` para que la
-  respuesta sea directa y respete el saludo, el contenido y la despedida.
+  de responder; el perfil de NVIDIA lo apaga con
+  `chat_template_kwargs.enable_thinking=false` para que la respuesta sea
+  directa y respete el saludo, el contenido y la despedida.
 - **Id derivado del contenido**: cada fragmento identifica origen, sección y
   texto. Reingestar no duplica, y es la clave del *upsert* futuro en una base.
 - **Embeddings de 32 768 tokens**: el modelo de embeddings trunca las entradas

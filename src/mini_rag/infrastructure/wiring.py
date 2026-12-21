@@ -14,8 +14,8 @@ from mini_rag.infrastructure.document.file_source import MarkdownFileSource
 from mini_rag.infrastructure.index.config import NumpyIndexConfig
 from mini_rag.infrastructure.index.manifest import JsonManifest
 from mini_rag.infrastructure.index.numpy_index import NumpyIndex
-from mini_rag.infrastructure.nvidia.client import NvidiaClient
-from mini_rag.infrastructure.nvidia.config import NvidiaConfig
+from mini_rag.infrastructure.providers.client import OpenAICompatibleClient
+from mini_rag.infrastructure.providers.config import ClientConfig
 from mini_rag.infrastructure.settings import Settings
 
 
@@ -24,7 +24,7 @@ def build_ingest(settings: Settings) -> IngestDocument:
     index_dir = NumpyIndexConfig.from_env().path
     return IngestDocument(
         source=MarkdownFileSource(MarkdownSourceConfig.from_env().path),
-        embedder=NvidiaClient.from_config(NvidiaConfig.from_env()),
+        embedder=OpenAICompatibleClient.from_config(ClientConfig.from_env()),
         index=NumpyIndex(index_dir),
         manifest=JsonManifest(index_dir),
     )
@@ -32,7 +32,7 @@ def build_ingest(settings: Settings) -> IngestDocument:
 
 def build_ask(settings: Settings) -> AskQuestion:
     """Caso de uso que responde con el índice guardado."""
-    client = NvidiaClient.from_config(NvidiaConfig.from_env())
+    client = OpenAICompatibleClient.from_config(ClientConfig.from_env())
     return AskQuestion(
         index=NumpyIndex(NumpyIndexConfig.from_env().path),
         embedder=client,
@@ -45,7 +45,7 @@ def build_retrieve(settings: Settings) -> RetrieveChunks:
     """Caso de uso que recupera fragmentos, sin llamar al modelo."""
     return RetrieveChunks(
         index=NumpyIndex(NumpyIndexConfig.from_env().path),
-        embedder=NvidiaClient.from_config(NvidiaConfig.from_env()),
+        embedder=OpenAICompatibleClient.from_config(ClientConfig.from_env()),
         top_k=settings.top_k,
     )
 
