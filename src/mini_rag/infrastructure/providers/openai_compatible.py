@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 
 import requests
 
+from mini_rag.domain.models import EmbeddingInput
 from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
 
 
@@ -117,14 +118,30 @@ class OpenAIEmbeddingClient(_OpenAICompatibleHttp):
             extra=config.provider.extra,
         )
 
-    def embed(self, texts: Sequence[str], input_type: str = "query") -> list[list[float]]:
-        """Devuelve un vector por texto. Usa ``passage`` al indexar fragmentos."""
+    def embed_documents(self, inputs: Sequence[EmbeddingInput]) -> list[list[float]]:
+        """Devuelve un vector por fragmento, con el rol de documento."""
+        return self._embed(inputs, input_type="passage")
+
+    def embed_query(self, input: EmbeddingInput) -> list[float]:
+        """Devuelve el vector de la consulta, con el rol de consulta."""
+        return self._embed([input], input_type="query")[0]
+
+    def _embed(self, inputs: Sequence[EmbeddingInput], input_type: str) -> list[list[float]]:
+        texts = [_text_of(item) for item in inputs]
         payload = {
             "model": self._model,
-            "input": list(texts),
+            "input": texts,
             **self._extra,
         }
         if "input_type" in payload:
             payload["input_type"] = input_type
         data = self._post("/embeddings", payload)
         return [item["embedding"] for item in data["data"]]
+
+
+def _text_of(input: EmbeddingInput) -> str:
+    """El adaptador compatible con OpenAI actual solo vectoriza texto."""
+    if input.media:
+        kinds = ", ".join(sorted({media.kind for media in input.media}))
+        raise ValueError(f"el adaptador de embeddings solo vectoriza texto; no admite {kinds}")
+    return input.text

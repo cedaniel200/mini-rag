@@ -19,6 +19,7 @@ class ProviderProfile:
     base_url: str
     default_model: str
     extra: Mapping[str, object] = field(default_factory=dict)
+    modalities: tuple[str, ...] = ("text",)
 
 
 CHAT_PROFILES: Mapping[str, ProviderProfile] = {
@@ -35,6 +36,7 @@ EMBEDDING_PROFILES: Mapping[str, ProviderProfile] = {
         name="nvidia",
         base_url="https://integrate.api.nvidia.com/v1",
         default_model="nvidia/nemotron-3.5-embed-8b",
+        modalities=("text",),
         extra={
             "input_type": "query",
             "modality": "text",

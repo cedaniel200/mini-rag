@@ -11,14 +11,27 @@ import json
 from dataclasses import dataclass, field
 
 _EMPTY = "no puede estar vacío"
+EMBEDDING_INPUT_SCHEMA = "parts-v1"
 
 
 @dataclass(frozen=True, slots=True)
 class EmbeddingIdentity:
-    """Proveedor y modelo de embeddings que generan los vectores del índice."""
+    """Proveedor, modelo y capacidades del espacio de embeddings."""
 
     provider: str
     model: str
+    modalities: tuple[str, ...] = ("text",)
+    input_schema: str = EMBEDDING_INPUT_SCHEMA
+
+    def __post_init__(self) -> None:
+        if not self.provider.strip():
+            raise ValueError(f"el proveedor {_EMPTY}")
+        if not self.model.strip():
+            raise ValueError(f"el modelo {_EMPTY}")
+        if not self.modalities or not all(modality.strip() for modality in self.modalities):
+            raise ValueError("las modalidades no pueden estar vacías")
+        if not self.input_schema.strip():
+            raise ValueError(f"el esquema de entrada {_EMPTY}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,6 +176,33 @@ class Chunk:
     @property
     def media(self) -> tuple[MediaRef, ...]:
         """Referencias de media del fragmento, en el orden de sus partes."""
+        return tuple(part.media for part in self.parts if part.media is not None)
+
+
+@dataclass(frozen=True, slots=True)
+class EmbeddingInput:
+    """Contenido que se envía a un modelo de embeddings: partes de texto o media."""
+
+    parts: tuple[ContentPart, ...]
+
+    def __post_init__(self) -> None:
+        if not self.parts:
+            raise ValueError("la entrada de embeddings no tiene contenido")
+
+    @classmethod
+    def from_text(cls, text: str) -> EmbeddingInput:
+        return cls(parts=(ContentPart.from_text(text),))
+
+    @classmethod
+    def from_chunk(cls, chunk: Chunk) -> EmbeddingInput:
+        return cls(parts=chunk.parts)
+
+    @property
+    def text(self) -> str:
+        return "\n\n".join(part.text for part in self.parts if part.text is not None)
+
+    @property
+    def media(self) -> tuple[MediaRef, ...]:
         return tuple(part.media for part in self.parts if part.media is not None)
 
 

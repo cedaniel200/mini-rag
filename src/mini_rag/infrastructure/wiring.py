@@ -76,7 +76,11 @@ def _sources() -> tuple[DocumentExtractor, ...]:
 
 
 def _embedding_identity(config: EmbeddingConfig) -> EmbeddingIdentity:
-    return EmbeddingIdentity(provider=config.provider.name, model=config.model)
+    return EmbeddingIdentity(
+        provider=config.provider.name,
+        model=config.model,
+        modalities=config.provider.modalities,
+    )
 
 
 def _ingestion_pipeline(chunker: Chunker) -> tuple[IngestionStep, ...]:

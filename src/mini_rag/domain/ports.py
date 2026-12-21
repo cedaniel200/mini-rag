@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Protocol
 
-from mini_rag.domain.models import Block, Chunk, IndexRecord, RetrievedChunk
+from mini_rag.domain.models import Block, Chunk, EmbeddingInput, IndexRecord, RetrievedChunk
 
 
 class DocumentExtractor(Protocol):
@@ -42,10 +42,14 @@ class Chunker(Protocol):
 
 
 class Embedder(Protocol):
-    """Convierte textos en vectores."""
+    """Convierte contenido en vectores, distinguiendo consulta y documentos."""
 
-    def embed(self, texts: Sequence[str], input_type: str = "query") -> list[list[float]]:
-        """Devuelve un vector por cada texto de entrada."""
+    def embed_documents(self, inputs: Sequence[EmbeddingInput]) -> list[list[float]]:
+        """Devuelve un vector por cada documento (fragmento) de entrada."""
+        ...
+
+    def embed_query(self, input: EmbeddingInput) -> list[float]:
+        """Devuelve el vector de una consulta."""
         ...
 
 

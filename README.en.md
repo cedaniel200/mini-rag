@@ -179,10 +179,17 @@ traces/               # traces from the internal surface; not committed
   ingestion pipeline did not change, it does not call the model again.
 - **The index is bound to the document, the model and the ingestion pipeline**:
   the manifest (`index/manifest.json`) carries `schema_version` and stores
-  `documents` (source and hash of each document), `embedding` (provider, model
-  and dimension) and `ingestion_pipeline` (ingestion steps; today the chunker
-  fingerprint). If the document, the embedding model, the ingestion pipeline or
-  the schema changes, `ingest` reindexes and `ask` detects it before answering.
+  `documents` (source and hash of each document), `embedding` (provider, model,
+  dimension, modalities and input schema) and `ingestion_pipeline` (ingestion
+  steps; today the chunker fingerprint). If the document, the embedding
+  configuration, the ingestion pipeline or the schema changes, `ingest`
+  reindexes and `ask` detects it before answering.
+- **Embeddings by role and capability**: `Embedder` separates
+  `embed_documents` and `embed_query`, and receives `EmbeddingInput` (text or
+  media parts). The profile declares `modalities` and the manifest stores
+  `input_schema` (`parts-v1`). The current OpenAI-compatible adapter rejects
+  media with a clear error; a future multimodal adapter implements the same
+  port.
 - **Content in parts**: each chunk stores `parts` (text or `MediaRef`); its `id`
   derives from source, section, page and parts. Citations include source, page
   and media references; media bytes do not live in the domain.

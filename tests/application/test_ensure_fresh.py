@@ -100,6 +100,17 @@ def test_fails_when_the_embedding_model_changed():
     assert "modelo de embeddings" in str(error.value)
 
 
+def test_fails_when_the_embedding_modalities_changed():
+    other = EmbeddingIdentity("nvidia", "nvidia/embed", modalities=("text", "image"))
+
+    with pytest.raises(StaleIndexError) as error:
+        EnsureIndexFresh(
+            [FakeSource()], FakeManifest(_record(embedding=other)), EMBEDDING, INGESTION_PIPELINE
+        )()
+
+    assert "modelo de embeddings" in str(error.value)
+
+
 def test_fails_when_the_ingestion_pipeline_changed():
     other = (IngestionStep(name="chunker", fingerprint="blocks"),)
 

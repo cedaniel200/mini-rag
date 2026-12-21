@@ -38,8 +38,14 @@ def test_writes_documents_embedding_and_ingestion_pipeline(tmp_path: Path):
 
     data = json.loads((tmp_path / "index" / "manifest.json").read_text(encoding="utf-8"))
     assert data == {
-        "schema_version": 3,
-        "embedding": {"provider": "nvidia", "model": "nvidia/embed", "dimension": 1024},
+        "schema_version": 4,
+        "embedding": {
+            "provider": "nvidia",
+            "model": "nvidia/embed",
+            "dimension": 1024,
+            "modalities": ["text"],
+            "input_schema": "parts-v1",
+        },
         "documents": [{"source": "documento.md", "digest": "hash-1"}],
         "ingestion_pipeline": [{"name": "chunker", "fingerprint": "size:1800:180"}],
     }
@@ -57,7 +63,7 @@ def test_treats_a_manifest_from_another_schema_as_missing(tmp_path: Path):
     folder = tmp_path / "index"
     folder.mkdir()
     (folder / "manifest.json").write_text(
-        '{"schema_version": 2, "embedding": {}, "documents": []}', encoding="utf-8"
+        '{"schema_version": 3, "embedding": {}, "documents": []}', encoding="utf-8"
     )
 
     assert JsonManifest(folder).load() is None

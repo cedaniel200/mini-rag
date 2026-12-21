@@ -5,6 +5,8 @@ from mini_rag.domain.models import (
     Chunk,
     Citation,
     ContentPart,
+    EmbeddingIdentity,
+    EmbeddingInput,
     MediaRef,
     RetrievedChunk,
 )
@@ -153,3 +155,41 @@ def test_citation_copies_the_media_of_the_chunk():
     citation = Citation.from_retrieved(RetrievedChunk(chunk=chunk, score=0.5))
 
     assert citation.media == (media,)
+
+
+def test_embedding_input_from_text_exposes_the_text():
+    input = EmbeddingInput.from_text("Texto.")
+
+    assert input.text == "Texto."
+    assert input.media == ()
+
+
+def test_embedding_input_from_chunk_copies_the_parts():
+    chunk = Chunk.from_text(source="doc.md", section="Uno", text="Texto.")
+
+    assert EmbeddingInput.from_chunk(chunk) == EmbeddingInput.from_text("Texto.")
+
+
+def test_embedding_input_keeps_media():
+    media = _media()
+    input = EmbeddingInput(parts=(ContentPart.from_media(media),))
+
+    assert input.text == ""
+    assert input.media == (media,)
+
+
+def test_embedding_input_rejects_no_parts():
+    with pytest.raises(ValueError):
+        EmbeddingInput(parts=())
+
+
+def test_embedding_identity_records_capabilities():
+    identity = EmbeddingIdentity("nvidia", "nvidia/embed")
+
+    assert identity.modalities == ("text",)
+    assert identity.input_schema == "parts-v1"
+
+
+def test_embedding_identity_rejects_empty_modalities():
+    with pytest.raises(ValueError):
+        EmbeddingIdentity("nvidia", "nvidia/embed", modalities=())

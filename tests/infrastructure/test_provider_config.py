@@ -130,3 +130,4 @@ def test_profiles_are_looked_up_case_insensitive():
 
     assert chat.extra == {"chat_template_kwargs": {"enable_thinking": False}}
     assert embeddings.extra["input_type"] == "query"
+    assert embeddings.modalities == ("text",)

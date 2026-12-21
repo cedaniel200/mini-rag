@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from mini_rag.domain.models import (
     Chunk,
     EmbeddingIdentity,
+    EmbeddingInput,
     IndexedDocument,
     IndexRecord,
     IngestionStep,
@@ -67,7 +68,8 @@ class IngestDocument:
         if not chunks:
             raise ValueError("los documentos no tienen fragmentos para indexar")
 
-        vectors = self._embedder.embed([chunk.text for chunk in chunks], input_type="passage")
+        inputs = [EmbeddingInput.from_chunk(chunk) for chunk in chunks]
+        vectors = self._embedder.embed_documents(inputs)
         self._index.replace(chunks, vectors)
         self._manifest.save(
             IndexRecord(
