@@ -1,43 +1,49 @@
-"""Caso de uso: indexar el documento.
+"""Caso de uso: indexar los documentos.
 
-Es idempotente: si el documento y el modelo de embeddings no cambiaron desde
+Es idempotente: si los documentos y el modelo de embeddings no cambiaron desde
 la última ingesta, no vuelve a llamar al modelo.
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument, IndexRecord
 from mini_rag.domain.ports import ChunkIndex, DocumentSource, Embedder, IndexManifest
 
 
 class IngestDocument:
-    """Lee el documento, lo vectoriza y reemplaza el índice."""
+    """Lee los documentos, los vectoriza y reemplaza el índice."""
 
     def __init__(
         self,
-        source: DocumentSource,
+        sources: Sequence[DocumentSource],
         embedder: Embedder,
         index: ChunkIndex,
         manifest: IndexManifest,
         embedding: EmbeddingIdentity,
     ) -> None:
-        self._source = source
+        if not sources:
+            raise ValueError("se necesita al menos un documento")
+        self._sources = tuple(sources)
         self._embedder = embedder
         self._index = index
         self._manifest = manifest
         self._embedding = embedding
 
     def __call__(self) -> int:
-        digest = self._source.digest()
-        source = self._source.name()
+        documents = self._documents()
         current = self._manifest.load()
         if current is not None and current.embedding == self._embedding:
-            if any(doc.source == source and doc.digest == digest for doc in current.documents):
+            if set(current.documents) == set(documents):
                 return 0
 
-        chunks = self._source.load()
-        if not chunks:
-            raise ValueError("el documento no tiene secciones para indexar")
+        chunks = []
+        for source in self._sources:
+            source_chunks = source.load()
+            if not source_chunks:
+                raise ValueError(f"el documento {source.name()} no tiene secciones para indexar")
+            chunks.extend(source_chunks)
 
         vectors = self._embedder.embed([chunk.text for chunk in chunks], input_type="passage")
         self._index.replace(chunks, vectors)
@@ -45,7 +51,18 @@ class IngestDocument:
             IndexRecord(
                 embedding=self._embedding,
                 dimension=len(vectors[0]),
-                documents=(IndexedDocument(source=source, digest=digest),),
+                documents=tuple(documents),
             )
         )
         return len(chunks)
+
+    def _documents(self) -> list[IndexedDocument]:
+        documents: list[IndexedDocument] = []
+        seen: set[str] = set()
+        for source in self._sources:
+            name = source.name()
+            if name in seen:
+                raise ValueError(f"hay dos documentos con el mismo nombre: {name}")
+            seen.add(name)
+            documents.append(IndexedDocument(source=name, digest=source.digest()))
+        return documents

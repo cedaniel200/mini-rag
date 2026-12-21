@@ -7,24 +7,24 @@
 
 [English](README.en.md)
 
-Un RAG pequeño y legible: responde preguntas sobre un documento Markdown usando
-solo ese documento.
+Un RAG pequeño y legible: responde preguntas sobre uno o varios documentos
+Markdown usando solo esos documentos.
 
 ## Qué hace
 
-Recibe una pregunta, busca los fragmentos del documento más parecidos y pide al
-modelo una respuesta construida con ellos. Si la respuesta no está en el
-documento, lo dice.
+Recibe una pregunta, busca los fragmentos de los documentos más parecidos y pide
+al modelo una respuesta construida con ellos. Si la respuesta no está en los
+documentos, lo dice.
 
 ## Cómo funciona
 
-1. **Trocear**: el documento se parte por secciones (`##`).
+1. **Trocear**: cada documento se parte por secciones (`##`).
 2. **Vectorizar**: cada sección se convierte en un vector y se guarda en disco.
 3. **Responder**: la pregunta se vectoriza, se buscan las secciones más parecidas
    y el modelo responde con ellas como única fuente.
 
-La ingesta se ejecuta cuando cambia el documento. Las consultas cargan el índice
-guardado y no vuelven a vectorizar.
+La ingesta se ejecuta cuando cambia algún documento o el modelo de embeddings.
+Las consultas cargan el índice guardado y no vuelven a vectorizar.
 
 ## Requisitos
 
@@ -127,14 +127,16 @@ Salida de `trace`:
 El wheel publicado excluye `mini_rag.qa`: quien instala el producto no tiene
 estos comandos.
 
-## Cambiar el documento
+## Cambiar los documentos
 
-1. Reemplaza `documento.md` por el nuevo, con secciones `##`.
-2. Si cambia el nombre, ajusta `MINI_RAG_DOCUMENT` en `.env`.
+1. Reemplaza o agrega archivos. `MINI_RAG_DOCUMENT` admite una ruta, varias
+   separadas por coma o una carpeta con archivos Markdown (`.md`) de primer
+   nivel, en orden de nombre. Los documentos no pueden compartir nombre.
+2. Si cambias las rutas, ajusta `MINI_RAG_DOCUMENT` en `.env`.
 3. Ejecuta `uv run python app.py ingest`.
 
-`ask` falla hasta que ejecutes la ingesta: el índice guardado corresponde al
-documento anterior o a otro modelo de embeddings.
+`ask` falla hasta que ejecutes la ingesta: el índice guardado corresponde a
+otros documentos o a otro modelo de embeddings.
 
 ## Estructura
 
@@ -224,8 +226,9 @@ así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
 
 ## Limitaciones
 
-- Un solo documento.
-- Sin secciones `##`, el documento entero se indexa como un solo fragmento.
+- Una carpeta en `MINI_RAG_DOCUMENT` no se recorre en profundidad: solo sus
+  archivos directos.
+- Sin secciones `##`, un documento entero se indexa como un solo fragmento.
 - Sin conversación: cada pregunta es independiente.
 - Los identificadores de modelo caducan: un 410 con «end of life» significa
   elegir otro en el catálogo de la cuenta.
