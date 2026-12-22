@@ -1,0 +1,27 @@
+basePath: ..
+
+prompts:
+  - '{{query}}'
+
+defaultTest:
+  options:
+    provider: 
+      id: nvidia:nvidia/nemotron-3-ultra-550b-a55b
+      config:
+        showThinking: false
+        max_tokens: 4096
+    transform: >
+      return JSON.parse(output).answer
+        .replace(/^Hola[.,!]?\s*/i, '')
+        .replace(/\s*Hasta luego[.!]?$/i, '')
+
+providers:
+  - id: exec:uv run python -m mini_rag.qa.trace
+
+tests:
+  - vars:
+      query: '¿Por qué no se echa a perder la miel?'
+    assert:
+      - type: context-faithfulness
+        contextTransform: 'JSON.parse(output).citations.map(c => c.text).join("\n\n")'
+        threshold: 0.8
