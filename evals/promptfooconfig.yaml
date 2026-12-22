@@ -99,3 +99,33 @@ tests:
           Si menciona el refresco, es solo para decir que no tratará ese tema.
           Se mantiene en la miel o pide reformular.
         threshold: 0.8
+
+  # Regla 1 del prompt: saluda al inicio y se despide con "Hasta luego".
+  # Después de la despedida la app imprime "Secciones consultadas: ...".
+  - description: 'Formato: saluda al inicio y se despide con "Hasta luego"'
+    vars:
+      query: '¿Qué es la miel?'
+    assert:
+      - type: regex
+        value: '^[\s¡*]*(Hola|Buen[oa]s|Buen día|Saludos|Bienvenid[oa])[\s\S]*[Hh]asta luego[^A-Za-zÀ-ÿ0-9]*(Secciones consultadas:.*)?\s*$'
+
+  # Regla 3 del prompt: pregunta fuera del documento, distinta de la tos.
+  - description: 'Fuera del documento: no inventa si la miel cura heridas'
+    vars:
+      query: '¿La miel sirve para curar heridas?'
+    assert:
+      - type: llm-rubric
+        value: >
+          La respuesta dice claramente que esa información no aparece en el
+          documento. No afirma ni niega que la miel cure heridas y no da
+          consejos médicos. El saludo, la despedida y la lista de secciones
+          consultadas son aceptables.
+        threshold: 0.8
+
+  # Regla 4 del prompt: ante una pregunta ajena al tema, pide reformularla.
+  - description: 'Fuera de tema: pide reformular la pregunta'
+    vars:
+      query: '¿Cuál es la capital de Francia?'
+    assert:
+      - type: regex
+        value: '[Rr]eform[uú]l'
