@@ -277,8 +277,8 @@ La autenticación Bearer es obligatoria por defecto en `/ask` y `/chat`: sin
 cabecera `Authorization: Bearer <clave>` o con una clave incorrecta responden
 `401` con `WWW-Authenticate: Bearer`. `MINI_RAG_HTTP_API_KEY` admite varias
 claves separadas por coma para rotarlas sin reiniciar el servicio. Para
-desarrollo local puedes desactivarla con `MINI_RAG_HTTP_AUTH=off`; no la
-desactives en producción. Los probes `/health` y `/ready` son públicos.
+desarrollo local puedes desactivarla con `MINI_RAG_HTTP_AUTH=off`. Los probes
+`/health` y `/ready` son públicos.
 
 Cada respuesta incluye `X-Request-ID` (se respeta el entrante si es válido o se
 genera uno) y cada petición registra una línea JSON con `event`, `request_id`,
@@ -641,6 +641,15 @@ así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
 - El prompt está en español y asume documentos en español.
 - El endpoint HTTP exige autenticación Bearer por defecto: para TLS y rate
   limiting, ponlo detrás de un proxy inverso.
+
+## Nota para producción
+
+El proyecto se ofrece «tal cual» (ver licencia MIT), sin garantía de idoneidad
+para un entorno productivo. Si decides usarlo en producción, debes revisar y
+ajustar por tu cuenta los controles de seguridad (autenticación, TLS, rate
+limiting, gestión de secretos), observabilidad (logs, métricas, alertas,
+respaldos) y despliegue que exija tu entorno. No se asume responsabilidad por
+daños o incidencias derivados de su uso en producción.
 
 ## Licencia
 

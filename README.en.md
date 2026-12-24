@@ -275,8 +275,8 @@ Bearer authentication is required by default on `/ask` and `/chat`: without an
 `Authorization: Bearer <key>` header or with a wrong key they respond `401`
 with `WWW-Authenticate: Bearer`. `MINI_RAG_HTTP_API_KEY` accepts several
 comma-separated keys to rotate them without restarting the service. For local
-development you can disable it with `MINI_RAG_HTTP_AUTH=off`; do not disable it
-in production. The `/health` and `/ready` probes are public.
+development you can disable it with `MINI_RAG_HTTP_AUTH=off`. The `/health` and
+`/ready` probes are public.
 
 Every response includes `X-Request-ID` (a valid incoming ID is preserved,
 otherwise one is generated) and every request logs a JSON line with `event`,
@@ -639,6 +639,15 @@ repository, so it just removes `evals/` and renames the workflow, without a bran
 - The prompt is in Spanish and assumes Spanish documents.
 - The HTTP endpoint requires Bearer authentication by default: for TLS and rate
   limiting, put it behind a reverse proxy.
+
+## Production notice
+
+This project is provided “as is” (see MIT license), without warranty of fitness
+for a production environment. If you choose to use it in production, you must
+review and adjust on your own the security controls (authentication, TLS, rate
+limiting, secret management), observability (logs, metrics, alerts, backups)
+and deployment required by your environment. No responsibility is assumed for
+damage or incidents arising from its production use.
 
 ## License
 
