@@ -3,21 +3,33 @@
 from __future__ import annotations
 
 import json
+import logging
+import re
+import time
+import uuid
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
 
 import requests
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from mini_rag import __version__
 from mini_rag.domain.errors import StaleIndexError
 from mini_rag.domain.models import Citation
+from mini_rag.domain.ports import ApiKeyVerifier
+from mini_rag.infrastructure.inbound.http.config import HttpConfig
 from mini_rag.infrastructure.settings import Settings
-from mini_rag.infrastructure.wiring import AskRuntime, build_ask_runtime
+from mini_rag.infrastructure.wiring import (
+    AskRuntime,
+    build_api_key_verifier,
+    build_ask_runtime,
+)
 
 _SCORE_DECIMALS = 6
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+logger = logging.getLogger("mini_rag.http")
 
 
 class AskRequest(BaseModel):
@@ -46,9 +58,17 @@ class AskResponse(BaseModel):
     citations: list[CitationResponse]
 
 
-def create_app(runtime_factory: Callable[[], AskRuntime] | None = None) -> FastAPI:
-    """Crea la app; ``runtime_factory`` permite inyectar el runtime en pruebas."""
+def create_app(
+    runtime_factory: Callable[[], AskRuntime] | None = None,
+    http_config: HttpConfig | None = None,
+    api_key_verifier: ApiKeyVerifier | None = None,
+) -> FastAPI:
+    """Crea la app; los parámetros permiten inyectar runtime y verificador en pruebas."""
+    config = http_config or HttpConfig.from_env()
     factory = runtime_factory or _default_runtime
+    verifier = api_key_verifier
+    if config.auth_enabled and verifier is None:
+        verifier = build_api_key_verifier()
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -60,12 +80,45 @@ def create_app(runtime_factory: Callable[[], AskRuntime] | None = None) -> FastA
             runtime.close()
 
     app = FastAPI(title="mini-rag", version=__version__, lifespan=lifespan)
+    app.state.http_config = config
+    app.state.api_key_verifier = verifier
+
+    @app.middleware("http")
+    async def log_request(request: Request, call_next):
+        request_id = _request_id(request)
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            _log_request(request, request_id, 500, started, exc_info=True)
+            raise
+        response.headers["X-Request-ID"] = request_id
+        _log_request(request, request_id, response.status_code, started)
+        return response
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/ask", response_model=AskResponse)
+    @app.get("/ready")
+    def ready(http_request: Request) -> JSONResponse:
+        runtime = _runtime(http_request)
+        try:
+            runtime.check_ready()
+        except StaleIndexError as error:
+            return JSONResponse(
+                status_code=503,
+                content={"status": "not_ready", "detail": str(error)},
+            )
+        except Exception:
+            logger.exception("la comprobación de readiness falló")
+            return JSONResponse(
+                status_code=503,
+                content={"status": "not_ready", "detail": "dependencia no disponible"},
+            )
+        return JSONResponse(status_code=200, content={"status": "ready"})
+
+    @app.post("/ask", response_model=AskResponse, dependencies=[Depends(_authorize)])
     def ask(request: AskRequest, http_request: Request) -> dict[str, object]:
         _ensure_question(request.question)
         runtime = _runtime(http_request)
@@ -81,7 +134,7 @@ def create_app(runtime_factory: Callable[[], AskRuntime] | None = None) -> FastA
             "citations": [_citation_payload(citation) for citation in answer.citations],
         }
 
-    @app.post("/chat")
+    @app.post("/chat", dependencies=[Depends(_authorize)])
     def chat(request: AskRequest, http_request: Request) -> StreamingResponse:
         _ensure_question(request.question)
         runtime = _runtime(http_request)
@@ -108,6 +161,55 @@ def _default_runtime() -> AskRuntime:
 def _runtime(request: Request) -> AskRuntime:
     runtime: AskRuntime = request.app.state.runtime
     return runtime
+
+
+def _authorize(request: Request) -> None:
+    config: HttpConfig = request.app.state.http_config
+    if not config.auth_enabled:
+        return
+    header = request.headers.get("Authorization", "")
+    parts = header.split(None, 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        raise _unauthorized()
+    token = parts[1].strip()
+    verifier: ApiKeyVerifier | None = request.app.state.api_key_verifier
+    if not token or verifier is None or not verifier.verify(token):
+        raise _unauthorized()
+
+
+def _unauthorized() -> HTTPException:
+    return HTTPException(
+        status_code=401,
+        detail="no autorizado",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def _request_id(request: Request) -> str:
+    incoming = request.headers.get("X-Request-ID", "")
+    if _REQUEST_ID_PATTERN.fullmatch(incoming):
+        return incoming
+    return uuid.uuid4().hex
+
+
+def _log_request(
+    request: Request,
+    request_id: str,
+    status: int,
+    started: float,
+    *,
+    exc_info: bool = False,
+) -> None:
+    """Registra una línea JSON sin cuerpo, query, headers ni tokens."""
+    payload = {
+        "event": "http_request",
+        "request_id": request_id,
+        "method": request.method,
+        "path": request.url.path,
+        "status": status,
+        "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+    }
+    logger.info(json.dumps(payload, ensure_ascii=False), exc_info=exc_info)
 
 
 def _ensure_question(question: str) -> None:

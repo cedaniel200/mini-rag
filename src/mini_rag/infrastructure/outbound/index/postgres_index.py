@@ -183,6 +183,11 @@ class PostgresIndex:
             for record, score in rows
         ]
 
+    def ping(self) -> None:
+        """Comprueba que PostgreSQL responde ejecutando una consulta trivial."""
+        with self._pool.connection() as connection:
+            connection.execute("SELECT 1").fetchone()
+
     def close(self) -> None:
         """Cierra el pool de conexiones de PostgreSQL."""
         self._pool.close()

@@ -265,10 +265,30 @@ uv sync --extra http       # already included by `uv sync --all-extras`
 uv run mini-rag-http       # or: uv run python -m mini_rag.infrastructure.inbound.http
 ```
 
-Variables: `MINI_RAG_HTTP_HOST` (default `127.0.0.1`) and
-`MINI_RAG_HTTP_PORT` (default `8000`). Except `/chat` (SSE), responses are UTF-8
-JSON. It has no authentication and serves the already ingested index (ingestion
-is the separate `mini-rag-ingest` process, not an endpoint).
+Variables: `MINI_RAG_HTTP_HOST` (default `127.0.0.1`),
+`MINI_RAG_HTTP_PORT` (default `8000`), `MINI_RAG_HTTP_AUTH` (default
+`required`) and `MINI_RAG_HTTP_API_KEY` (one or more comma-separated keys).
+Except `/chat` (SSE), responses are UTF-8 JSON. It serves the already ingested
+index (ingestion is the separate `mini-rag-ingest` process, not an endpoint).
+
+Bearer authentication is required by default on `/ask` and `/chat`: without an
+`Authorization: Bearer <key>` header or with a wrong key they respond `401`
+with `WWW-Authenticate: Bearer`. `MINI_RAG_HTTP_API_KEY` accepts several
+comma-separated keys to rotate them without restarting the service. For local
+development you can disable it with `MINI_RAG_HTTP_AUTH=off`. The `/health` and
+`/ready` probes are public.
+
+Keys are validated through the `ApiKeyVerifier` port (`domain/ports.py`); the
+default `EnvApiKeys` adapter lives in `infrastructure/outbound/auth/` and reads
+`MINI_RAG_HTTP_API_KEY`. To use another source (Postgres, Vault, etc.),
+implement the port in an outbound adapter and change
+`build_api_key_verifier()` in `wiring.py`, without touching HTTP.
+
+Every response includes `X-Request-ID` (a valid incoming ID is preserved,
+otherwise one is generated) and every request logs a JSON line with `event`,
+`request_id`, `method`, `path`, `status` and `duration_ms`, without body, query,
+headers or keys. The level is controlled by `MINI_RAG_LOG_LEVEL` (default
+`INFO`).
 
 The service is built once on startup (index, embedder, model and PostgreSQL
 pool) and closed on shutdown. It checks index freshness on every request and
@@ -286,6 +306,7 @@ happens with the `/chat` stream already open, it remains an `event: error`.
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/ask \
+  -H "Authorization: Bearer $MINI_RAG_HTTP_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"question": "How much water does honey contain?"}'
 ```
@@ -314,6 +335,8 @@ Response (`200`, `application/json`):
 - `score` is cosine similarity rounded to 6 decimals.
 - Empty question (`""`): `422` (validation); whitespace only: `400` with
   `{"detail": "la pregunta no puede estar vacía"}` (message in Spanish).
+- Missing authorization or wrong key: `401` with `WWW-Authenticate: Bearer` and
+  `{"detail": "no autorizado"}`.
 - Stale index: `409` with
   `{"detail": "<reason>. Ejecuta `mini-rag-ingest`."}`.
 
@@ -323,6 +346,7 @@ Same body as `/ask`; responds with SSE (`text/event-stream`):
 
 ```bash
 curl -N -s -X POST http://127.0.0.1:8000/chat \
+  -H "Authorization: Bearer $MINI_RAG_HTTP_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{"question": "How much water does honey contain?"}'
 ```
@@ -349,10 +373,14 @@ data: {}
 - If the model fails with the stream already open: `event: error` with
   `{"detail": "..."}` and no `event: done`.
 - Empty or whitespace-only question: same `422`/`400` as `/ask`.
+- Missing authorization or wrong key: same `401` as `/ask`.
 - Stale index: same `409` JSON as `/ask` before opening the SSE stream (not an
   SSE event).
 
 #### `GET /health`
+
+Liveness: responds `200` while the process is alive, even if the index is not
+ready. It is public and does not require authorization.
 
 ```bash
 curl -s http://127.0.0.1:8000/health
@@ -361,6 +389,26 @@ curl -s http://127.0.0.1:8000/health
 ```json
 {"status":"ok"}
 ```
+
+#### `GET /ready`
+
+Readiness: public and does not require authorization. It checks that the index
+responds (`ping` to the dependency) and is fresh with respect to the current
+documents, model and pipeline.
+
+```bash
+curl -s http://127.0.0.1:8000/ready
+```
+
+```json
+{"status":"ready"}
+```
+
+- Ready: `200` with `{"status": "ready"}`.
+- Stale index: `503` with `{"status": "not_ready", "detail": "<reason>"}`.
+- Dependency unavailable: `503` with
+  `{"status": "not_ready", "detail": "dependencia no disponible"}` (without
+  exposing the internal error).
 
 ## QA (internal)
 
@@ -595,8 +643,17 @@ repository, so it just removes `evals/` and renames the workflow, without a bran
 - Model identifiers expire: a 410 with "end of life" means choosing another
   one from the account catalog.
 - The prompt is in Spanish and assumes Spanish documents.
-- The HTTP endpoint has no authentication: expose it only locally or behind a
-  proxy.
+- The HTTP endpoint requires Bearer authentication by default: for TLS and rate
+  limiting, put it behind a reverse proxy.
+
+## Production notice
+
+This project is provided “as is” (see MIT license), without warranty of fitness
+for a production environment. If you choose to use it in production, you must
+review and adjust on your own the security controls (authentication, TLS, rate
+limiting, secret management), observability (logs, metrics, alerts, backups)
+and deployment required by your environment. No responsibility is assumed for
+damage or incidents arising from its production use.
 
 ## License
 

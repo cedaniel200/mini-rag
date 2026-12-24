@@ -107,3 +107,25 @@ def test_round_trips_page_and_media_parts(tmp_path):
     assert result.chunk.page == 1
     assert result.chunk.parts == chunk.parts
     assert result.chunk.id == chunk.id
+
+
+def test_ping_is_a_noop_without_a_disk_path():
+    NumpyIndex().ping()
+
+
+def test_ping_fails_when_the_disk_index_is_not_available(tmp_path):
+    index = NumpyIndex(tmp_path / "index")
+
+    with pytest.raises(ValueError, match="no está disponible"):
+        index.ping()
+
+
+def test_ping_reloads_a_changed_index_and_reports_corruption(tmp_path):
+    path = tmp_path / "index"
+    writer = NumpyIndex(path)
+    writer.replace([_chunk("A")], [[1.0, 0.0]])
+    reader = NumpyIndex(path)
+    (path / "chunks.json").write_text("no es json", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        reader.ping()

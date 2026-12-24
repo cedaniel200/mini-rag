@@ -50,6 +50,7 @@ def test_persists_across_connections():
 
     second = PostgresIndex(_pool(), table=table)
     results = second.search([1.0, 0.0], limit=1)
+    second.ping()
     second.close()
     cleanup = _connect()
     cleanup.execute(f'DROP TABLE IF EXISTS "{table}"')

@@ -133,6 +133,11 @@ class QdrantIndex:
             )
             return [_retrieved(point) for point in response.points]
 
+    def ping(self) -> None:
+        """Comprueba que Qdrant responde listando las colecciones."""
+        with self._lock or nullcontext():
+            self._client.get_collections()
+
     def close(self) -> None:
         """Libera la conexión (útil en modo local de Qdrant)."""
         with self._lock or nullcontext():

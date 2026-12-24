@@ -71,6 +71,12 @@ def test_empty_index_returns_nothing(index):
     assert index.search([1.0, 0.0], limit=3) == []
 
 
+def test_ping_succeeds_after_replacing_content(index):
+    index.replace([_chunk("A")], [[1.0, 0.0]])
+
+    index.ping()
+
+
 def test_limit_zero_returns_nothing(index):
     index.replace([_chunk("A")], [[1.0, 0.0]])
 

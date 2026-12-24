@@ -7,6 +7,7 @@ bloques es responsabilidad de un ``Chunker``.
 from __future__ import annotations
 
 import hashlib
+import threading
 from pathlib import Path
 
 from pypdf import PdfReader
@@ -23,12 +24,24 @@ class _LocalFileExtractor:
 
     def __init__(self, path: Path) -> None:
         self._path = path
+        self._digest_lock = threading.Lock()
+        self._digest_signature: tuple[int, int] | None = None
+        self._digest_value: str | None = None
 
     def name(self) -> str:
         return self._path.name
 
     def digest(self) -> str:
-        return hashlib.sha256(self._path.read_bytes()).hexdigest()
+        """Huella sha256 cacheada por ``(mtime_ns, tamaño)`` del archivo."""
+        with self._digest_lock:
+            stat = self._path.stat()
+            signature = (stat.st_mtime_ns, stat.st_size)
+            if signature == self._digest_signature and self._digest_value is not None:
+                return self._digest_value
+            value = hashlib.sha256(self._path.read_bytes()).hexdigest()
+            self._digest_signature = signature
+            self._digest_value = value
+            return value
 
 
 class MarkdownFileExtractor(_LocalFileExtractor):

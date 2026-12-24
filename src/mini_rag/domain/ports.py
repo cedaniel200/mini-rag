@@ -64,6 +64,10 @@ class ChunkIndex(Protocol):
         """Devuelve como máximo ``limit`` fragmentos, el mejor primero."""
         ...
 
+    def ping(self) -> None:
+        """Comprueba que el índice responde, para readiness."""
+        ...
+
     def close(self) -> None:
         """Libera conexiones y recursos del índice."""
         ...
@@ -90,4 +94,12 @@ class LanguageModel(Protocol):
 
     def stream(self, prompt: str) -> Iterator[str]:
         """Devuelve la salida del modelo en fragmentos de texto, en orden."""
+        ...
+
+
+class ApiKeyVerifier(Protocol):
+    """Comprueba si un token de acceso es válido."""
+
+    def verify(self, token: str) -> bool:
+        """Devuelve ``True`` si el token corresponde a una credencial válida."""
         ...
