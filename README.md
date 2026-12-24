@@ -128,7 +128,39 @@ con su configuración y adaptador, añade su entrada en
 borrar su módulo y su entrada del registro. El dominio y los casos de uso no
 cambian.
 
+## Ingesta
+
+El índice se construye con el proceso `mini-rag-ingest` (o
+`python -m mini_rag.infrastructure.inbound.ingestion`):
+
+```bash
+uv run mini-rag-ingest
+```
+
+La CLI y el endpoint HTTP solo consultan el índice guardado: no ingieren. Hay
+que repetir la ingesta cuando cambian los documentos, el modelo o la
+configuración de embeddings, o el chunker. La CLI detecta el índice obsoleto y
+pide reingestar; el endpoint HTTP sirve el índice existente.
+
+### Cambiar los documentos
+
+1. Reemplaza o agrega archivos. `MINI_RAG_DOCUMENT` admite una ruta, varias
+   separadas por coma o una carpeta con archivos `.md`, `.txt` y `.pdf` de
+   primer nivel (solo los archivos directamente dentro de la carpeta; no
+   subcarpetas), en orden de nombre. Ejemplo:
+   `MINI_RAG_DOCUMENT=doc1.md,doc2.txt,doc3.pdf,doc4.md`. Los documentos no
+   pueden compartir nombre.
+2. Si cambias las rutas, ajusta `MINI_RAG_DOCUMENT` en `.env`.
+3. Ejecuta `uv run mini-rag-ingest`.
+
+La CLI `mini-rag ask` falla hasta que ejecutes la ingesta: el índice guardado
+corresponde a otros documentos o a otro modelo de embeddings.
+
 ## Uso
+
+El índice ya ingerido se consulta de dos formas: la **CLI** y el **endpoint HTTP**.
+
+### CLI
 
 ```bash
 uv run mini-rag ask "¿Cuánta agua tiene la miel?"
@@ -164,7 +196,7 @@ uv run mini-rag ask --markdown "¿Cuánta agua tiene la miel?"
 
 `--markdown` también aplica con `--stream` (los fragmentos salen tal cual).
 
-## Endpoint HTTP
+### HTTP
 
 El endpoint HTTP es opcional y está separado de la CLI:
 
@@ -178,7 +210,7 @@ Variables: `MINI_RAG_HTTP_HOST` (por defecto `127.0.0.1`) y
 son JSON UTF-8. No tiene autenticación y sirve el índice ya ingerido (la ingesta
 es el proceso aparte `mini-rag-ingest`, no un endpoint).
 
-### `POST /ask`
+#### `POST /ask`
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/ask \
@@ -211,7 +243,7 @@ Respuesta (`200`, `application/json`):
 - Pregunta vacía (`""`): `422` (validación); solo espacios: `400` con
   `{"detail": "la pregunta no puede estar vacía"}`.
 
-### `POST /chat`
+#### `POST /chat`
 
 Mismo cuerpo que `/ask`; responde SSE (`text/event-stream`):
 
@@ -244,7 +276,7 @@ data: {}
   `{"detail": "..."}` y sin `event: done`.
 - Pregunta vacía o solo espacios: mismo `422`/`400` que `/ask`.
 
-### `GET /health`
+#### `GET /health`
 
 ```bash
 curl -s http://127.0.0.1:8000/health
@@ -254,27 +286,12 @@ curl -s http://127.0.0.1:8000/health
 {"status":"ok"}
 ```
 
-La ingesta (`infrastructure/inbound/ingestion/`, script `mini-rag-ingest`), la
-CLI de consultas (`infrastructure/inbound/cli/`, script `mini-rag`) y el HTTP
-(`infrastructure/inbound/http/`, script `mini-rag-http`) son
-adaptadores de entrada separados: todos llaman a los mismos casos de uso y
-`wiring.py`. Para quitar uno:
+## QA (interno)
 
-- **Quitar HTTP**: borra `src/mini_rag/infrastructure/inbound/http/`, el extra `http`, el script
-  `mini-rag-http` y `tests/http/`.
-- **Quitar CLI**: borra `src/mini_rag/infrastructure/inbound/cli/`, el script `mini-rag` y sus tests; el
-  endpoint sigue funcionando y `mini-rag-ingest` sigue indexando.
-- **Quitar ingesta**: borra `src/mini_rag/infrastructure/inbound/ingestion/`, el script `mini-rag-ingest`
-  y sus tests.
-
-`mini_rag.qa` es una superficie interna común (no depende de CLI ni HTTP); se
-puede conservar o borrar aparte según el fork.
-## Automatización (interno)
-
-Para el pipeline de evaluación —el eval que corre en CI— y para inspeccionar el
-índice hay dos comandos que **no forman parte del paquete publicado**: viven en
-el código fuente, se ejecutan con `python -m`, y no son la interfaz para un
-usuario.
+La capa QA (`mini_rag.qa`) tiene dos comandos internos para el pipeline de
+evaluación —el eval que corre en CI— y para inspeccionar el índice. **No forman
+parte del paquete publicado**: viven en el código fuente, se ejecutan con
+`python -m`, y no son la interfaz para un usuario.
 
 ```bash
 uv run python -m mini_rag.qa.trace "¿Cuánta agua tiene la miel?"
@@ -317,17 +334,6 @@ El **wheel** publicado (el paquete instalable `.whl` que se publica para instala
 el producto) excluye `mini_rag.qa`: quien instala el producto no tiene estos
 comandos.
 
-## Cambiar los documentos
-
-1. Reemplaza o agrega archivos. `MINI_RAG_DOCUMENT` admite una ruta, varias
-   separadas por coma o una carpeta con archivos `.md`, `.txt` y `.pdf` de
-   primer nivel, en orden de nombre. Los documentos no pueden compartir nombre.
-2. Si cambias las rutas, ajusta `MINI_RAG_DOCUMENT` en `.env`.
-3. Ejecuta `uv run mini-rag-ingest`.
-
-`ask` falla hasta que ejecutes la ingesta: el índice guardado corresponde a
-otros documentos o a otro modelo de embeddings.
-
 ## Estructura
 
 ```text
@@ -366,7 +372,32 @@ Las dependencias apuntan hacia dentro:
 - **`infrastructure/wiring.py`**: única raíz de composición que conecta entrada y salida.
 - **`qa/`**: superficie interna de inspección, fuera del wheel.
 
-`tests/architecture/test_layers.py` comprueba estas reglas (incluido que `inbound` y `outbound` no se importen entre sí).
+Los contratos de capas viven en `[tool.importlinter]` (`pyproject.toml`) y
+`tests/architecture/test_layers.py` los ejecuta dentro de `pytest` (también se
+puede correr `uv run lint-imports`). `inbound` y `outbound` no se importan
+directamente; `wiring.py` es el único puente.
+
+### Quitar adaptadores
+
+La ingesta (`infrastructure/inbound/ingestion/`, script `mini-rag-ingest`), la
+CLI de consultas (`infrastructure/inbound/cli/`, script `mini-rag`) y el HTTP
+(`infrastructure/inbound/http/`, script `mini-rag-http`) son
+adaptadores de entrada separados: todos llaman a los mismos casos de uso y
+`wiring.py`. Para quitar uno:
+
+- **Quitar HTTP**: borra `src/mini_rag/infrastructure/inbound/http/`, el extra `http`, el script
+  `mini-rag-http` y `tests/http/`.
+- **Quitar CLI**: borra `src/mini_rag/infrastructure/inbound/cli/`, el script `mini-rag` y sus tests; el
+  endpoint sigue funcionando y `mini-rag-ingest` sigue indexando.
+- **Quitar ingesta**: borra `src/mini_rag/infrastructure/inbound/ingestion/`, el script `mini-rag-ingest`
+  y sus tests.
+
+Al quitar cualquiera de ellos (o un adaptador de salida: proveedor o vector
+store), retira también su entrada de `[tool.importlinter]` en `pyproject.toml`
+y ejecuta `uv run pytest` (o `uv run lint-imports`).
+
+`mini_rag.qa` es una superficie interna común (no depende de CLI ni HTTP); se
+puede conservar o borrar aparte según el fork.
 
 ## Decisiones
 
@@ -438,8 +469,9 @@ Las dependencias apuntan hacia dentro:
 ## Pruebas
 
 ```bash
-uv run pytest
+uv run pytest          # incluye los contratos de arquitectura (Import Linter)
 uv run ruff check .
+uv run lint-imports    # reporte directo de los contratos de arquitectura
 ```
 
 Las pruebas cubren el dominio, la recuperación, la ingesta, el caso de uso y el
