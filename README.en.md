@@ -144,8 +144,10 @@ HTTP endpoint serves the existing index.
 ### Changing the documents
 
 1. Replace or add files. `MINI_RAG_DOCUMENT` accepts one path, several separated
-   by commas, or a folder with top-level `.md`, `.txt` and `.pdf` files, sorted
-   by name. Documents cannot share a name.
+   by commas, or a folder with top-level `.md`, `.txt` and `.pdf` files (files
+   directly inside the folder only; no subfolders), sorted by name. Example:
+   `MINI_RAG_DOCUMENT=doc1.md,doc2.txt,doc3.pdf,doc4.md`. Documents cannot share
+   a name.
 2. If the paths change, update `MINI_RAG_DOCUMENT` in `.env`.
 3. Run `uv run mini-rag-ingest`.
 
@@ -373,7 +375,7 @@ The layer contracts live in `[tool.importlinter]` (`pyproject.toml`) and
 `uv run lint-imports`). `inbound` and `outbound` do not import each other
 directly; `wiring.py` is the only bridge.
 
-### Removing adapters in a fork
+### Removing adapters
 
 Ingestion (`infrastructure/inbound/ingestion/`, `mini-rag-ingest` script), the
 query CLI (`infrastructure/inbound/cli/`, `mini-rag` script) and HTTP

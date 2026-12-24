@@ -146,7 +146,10 @@ pide reingestar; el endpoint HTTP sirve el índice existente.
 
 1. Reemplaza o agrega archivos. `MINI_RAG_DOCUMENT` admite una ruta, varias
    separadas por coma o una carpeta con archivos `.md`, `.txt` y `.pdf` de
-   primer nivel, en orden de nombre. Los documentos no pueden compartir nombre.
+   primer nivel (solo los archivos directamente dentro de la carpeta; no
+   subcarpetas), en orden de nombre. Ejemplo:
+   `MINI_RAG_DOCUMENT=doc1.md,doc2.txt,doc3.pdf,doc4.md`. Los documentos no
+   pueden compartir nombre.
 2. Si cambias las rutas, ajusta `MINI_RAG_DOCUMENT` en `.env`.
 3. Ejecuta `uv run mini-rag-ingest`.
 
@@ -374,7 +377,7 @@ Los contratos de capas viven en `[tool.importlinter]` (`pyproject.toml`) y
 puede correr `uv run lint-imports`). `inbound` y `outbound` no se importan
 directamente; `wiring.py` es el único puente.
 
-### Quitar adaptadores en un fork
+### Quitar adaptadores
 
 La ingesta (`infrastructure/inbound/ingestion/`, script `mini-rag-ingest`), la
 CLI de consultas (`infrastructure/inbound/cli/`, script `mini-rag`) y el HTTP
