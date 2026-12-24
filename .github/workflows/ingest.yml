@@ -32,7 +32,7 @@ jobs:
       - name: Indexar el documento
         env:
           MINI_RAG_API_KEY: ${{ secrets.MINI_RAG_API_KEY }}
-        run: uv run python app.py ingest
+        run: uv run mini-rag ingest
 
       - uses: actions/upload-artifact@v4
         with:

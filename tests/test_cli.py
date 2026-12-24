@@ -1,7 +1,7 @@
 import pytest
 
-from mini_rag import cli
-from mini_rag.cli import sections_of, strip_markdown, strip_markdown_stream
+from mini_rag.cli import app as cli
+from mini_rag.cli.app import sections_of, strip_markdown, strip_markdown_stream
 from mini_rag.domain.models import Answer, Citation
 
 

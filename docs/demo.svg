@@ -8,12 +8,12 @@
 
   <g font-family="Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="14">
     <text x="24" y="66" fill="#7ee787">$</text>
-    <text x="42" y="66" fill="#e6edf3">uv run python app.py ingest</text>
+    <text x="42" y="66" fill="#e6edf3">uv run mini-rag ingest</text>
 
     <text x="24" y="94" fill="#c9d1d9">8 fragmentos indexados.</text>
 
     <text x="24" y="130" fill="#7ee787">$</text>
-    <text x="42" y="130" fill="#e6edf3">uv run python app.py ask "¿Cuánta agua tiene la miel?"</text>
+    <text x="42" y="130" fill="#e6edf3">uv run mini-rag ask "¿Cuánta agua tiene la miel?"</text>
 
     <text x="24" y="158" fill="#c9d1d9">Hola. Según el documento, la miel tiene alrededor del 18 % de agua, y la</text>
     <text x="24" y="182" fill="#c9d1d9">tabla indica que este contenido es típico. Hasta luego.</text>
