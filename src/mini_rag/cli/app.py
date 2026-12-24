@@ -18,7 +18,9 @@ from mini_rag.presentation.markdown import strip_markdown, strip_markdown_stream
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="mini-rag",
-        description="Responde preguntas sobre un documento Markdown.",
+        description=(
+            "Responde preguntas sobre uno o varios documentos (Markdown, texto plano o PDF)."
+        ),
     )
     commands = parser.add_subparsers(dest="command", required=True)
     ask = commands.add_parser("ask", help="responde una pregunta")
