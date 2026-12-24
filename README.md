@@ -267,6 +267,10 @@ adaptadores de entrada separados: todos llaman a los mismos casos de uso y
 - **Quitar ingesta**: borra `src/mini_rag/infrastructure/inbound/ingestion/`, el script `mini-rag-ingest`
   y sus tests.
 
+Al quitar cualquiera de ellos (o un adaptador de salida: proveedor o vector
+store), retira también su entrada de `[tool.importlinter]` en `pyproject.toml`
+y ejecuta `uv run pytest` (o `uv run lint-imports`).
+
 `mini_rag.qa` es una superficie interna común (no depende de CLI ni HTTP); se
 puede conservar o borrar aparte según el fork.
 ## Automatización (interno)

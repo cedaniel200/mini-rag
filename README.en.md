@@ -265,6 +265,10 @@ inbound adapters: all call the same use cases and `wiring.py`. To remove one:
 - **Remove ingestion**: delete `src/mini_rag/infrastructure/inbound/ingestion/`, the `mini-rag-ingest`
   script and its tests.
 
+When removing any of them (or an outbound adapter: provider or vector store),
+also remove its entry from `[tool.importlinter]` in `pyproject.toml` and run
+`uv run pytest` (or `uv run lint-imports`).
+
 `mini_rag.qa` is a shared internal surface (it depends on neither CLI nor HTTP);
 it can be kept or removed separately in a fork.
 ## Automation (internal)
