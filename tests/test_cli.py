@@ -44,3 +44,58 @@ def test_the_product_cli_has_no_trace_command():
         cli.main(["trace", "pregunta"])
 
     assert exit_info.value.code == 2
+
+
+class FakeStreamAsk:
+    def stream(self, question):
+        citation = _citation("Composición")
+        return (citation,), iter(["Hola. ", "18 %. ", "Hasta luego."])
+
+
+def _patch_streaming(monkeypatch, ask) -> None:
+    monkeypatch.setattr(cli, "load_dotenv", lambda: None)
+    monkeypatch.setattr(cli, "build_freshness_check", lambda settings: lambda: None)
+    monkeypatch.setattr(cli, "build_ask", lambda settings: ask)
+
+
+def test_stream_prints_tokens_and_sections(monkeypatch, capsys):
+    _patch_streaming(monkeypatch, FakeStreamAsk())
+
+    code = cli.main(["ask", "--stream", "¿Cuánta agua tiene la miel?"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "Hola. 18 %. Hasta luego.\n\nSecciones consultadas: Composición\n"
+    assert captured.err == ""
+
+
+def test_stream_without_citations_prints_no_sections(monkeypatch, capsys):
+    class NoCitationsAsk:
+        def stream(self, question):
+            return (), iter(["No aparece en el documento."])
+
+    _patch_streaming(monkeypatch, NoCitationsAsk())
+
+    code = cli.main(["ask", "--stream", "otra"])
+
+    assert code == 0
+    assert capsys.readouterr().out == "No aparece en el documento.\n"
+
+
+def test_stream_reports_an_error_while_printing(monkeypatch, capsys):
+    class FailingAsk:
+        def stream(self, question):
+            def tokens():
+                yield "Hola"
+                raise ValueError("fallo del modelo")
+
+            return (), tokens()
+
+    _patch_streaming(monkeypatch, FailingAsk())
+
+    code = cli.main(["ask", "--stream", "pregunta"])
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert captured.out == "Hola"
+    assert captured.err == "Error: fallo del modelo\n"

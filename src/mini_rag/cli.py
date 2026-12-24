@@ -30,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("ingest", help="indexa el documento")
     ask = commands.add_parser("ask", help="responde una pregunta")
+    ask.add_argument("--stream", action="store_true", help="muestra la respuesta según llega")
     ask.add_argument("question", nargs="+", help="la pregunta")
 
     args = parser.parse_args(argv)
@@ -43,7 +44,16 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         build_freshness_check(settings)()
-        answer = build_ask(settings)(" ".join(args.question))
+        ask = build_ask(settings)
+        question = " ".join(args.question)
+        if args.stream:
+            citations, tokens = ask.stream(question)
+            for token in tokens:
+                print(token, end="", flush=True)
+            print()
+            _print_sections(citations)
+            return 0
+        answer = ask(question)
     except StaleIndexError as error:
         print(f"Error: {error}. Ejecuta `mini-rag ingest`.", file=sys.stderr)
         return 1
@@ -52,10 +62,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(strip_markdown(answer.text))
-    sections = sections_of(answer.citations)
+    _print_sections(answer.citations)
+    return 0
+
+
+def _print_sections(citations: Sequence[Citation]) -> None:
+    sections = sections_of(citations)
     if sections:
         print(f"\nSecciones consultadas: {', '.join(sections)}")
-    return 0
 
 
 def sections_of(citations: Sequence[Citation]) -> tuple[str, ...]:
