@@ -3,6 +3,7 @@
 .github
 .env
 .env.*
+!.env.example
 .venv
 __pycache__
 *.pyc
@@ -20,9 +21,6 @@ traces
 qdrant-data
 documento.md
 docs
-scripts
-tests
-evals
 compose.yaml
 Dockerfile
 .dockerignore

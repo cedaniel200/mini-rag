@@ -80,3 +80,11 @@ jobs:
         run: docker compose config --quiet
       - name: Construye la imagen
         run: docker build -t mini-rag:ci .
+      - name: Construye la imagen de desarrollo
+        run: docker build --target dev -t mini-rag:dev-ci .
+      - name: Prueba de la suite en desarrollo
+        run: docker run --rm mini-rag:dev-ci python -m pytest -q
+      - name: Construye la imagen de QA
+        run: docker build --target qa -t mini-rag:qa-ci .
+      - name: Prueba de humo de QA
+        run: docker run --rm mini-rag:qa-ci python -m mini_rag.qa.retrieve --help

@@ -715,11 +715,48 @@ with a BuildKit cache mount and separates them from the code (`src/`), so code
 changes do not reinstall dependencies. In production, pin base images by
 digest or exact version instead of mutable tags such as `qdrant/qdrant:latest`.
 
-Image:
+Image (the default target is production, `runtime`, without `mini_rag.qa` or
+tests):
 
 ```bash
 docker build -t mini-rag:local .
 ```
+
+The `Dockerfile` also defines two targets that are not deployed:
+
+- `dev`: sources, tests, scripts and development tools (`pytest`, `ruff`,
+  `import-linter`); used for development and test certification.
+- `qa`: the same production dependencies as `runtime` plus the internal
+  `mini_rag.qa` layer reachable from `src/` (`PYTHONPATH=/app/src`); it is a
+  one-shot job, exposes no ports and does not serve as the API.
+
+```bash
+docker build --target dev -t mini-rag:dev .
+docker build --target qa -t mini-rag:qa .
+```
+
+`mini_rag.qa` remains outside the published wheel (the `paquete` job) and the
+production image does not include it. `qa` does not ingest: run ingestion
+first with `mini-rag-ingest` or `ingest`, then QA against the index:
+
+```bash
+docker compose --profile qa run --rm qa python -m mini_rag.qa.trace "How much water does honey contain?"
+```
+
+It can also be run without Compose, with the same volumes:
+
+```bash
+docker run --rm --env-file .env \
+  -e MINI_RAG_INDEX_DIR=/data/index \
+  -e MINI_RAG_MANIFEST_DIR=/data/index \
+  -e MINI_RAG_DOCUMENT=/data/documentos/documento.md \
+  -v mini_rag_index:/data/index \
+  -v "$PWD/documento.md:/data/documentos/documento.md:ro" \
+  mini-rag:qa python -m mini_rag.qa.retrieve "How much water does honey contain?"
+```
+
+With the `dev` target, test certification runs with
+`docker run --rm mini-rag:dev python -m pytest`.
 
 To run the API with the default NumPy store:
 
