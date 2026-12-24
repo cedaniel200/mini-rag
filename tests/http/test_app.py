@@ -2,6 +2,7 @@ import json
 from contextlib import contextmanager
 
 import pytest
+import requests
 
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
@@ -229,3 +230,67 @@ def test_chat_rejects_a_blank_question():
     assert response.status_code == 400
     assert response.json() == {"detail": "la pregunta no puede estar vacía"}
     assert fake.freshness_calls == 0
+
+
+class ProviderErrorAsk(FakeAsk):
+    def __init__(self, error):
+        super().__init__()
+        self.error = error
+
+    def __call__(self, question):
+        raise self.error
+
+    def stream(self, question):
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    ("error", "status_code", "detail"),
+    [
+        (
+            requests.Timeout("secreto-del-proveedor"),
+            504,
+            "tiempo de espera agotado del proveedor",
+        ),
+        (
+            requests.ConnectionError("secreto-del-proveedor"),
+            502,
+            "fallo del proveedor",
+        ),
+    ],
+)
+def test_ask_maps_provider_errors(error, status_code, detail):
+    fake = FakeRuntime(ProviderErrorAsk(error))
+    with _client(fake) as (client, _):
+        response = client.post("/ask", json={"question": "pregunta"})
+
+    assert response.status_code == status_code
+    assert response.json() == {"detail": detail}
+    assert "secreto-del-proveedor" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("error", "status_code", "detail"),
+    [
+        (
+            requests.Timeout("secreto-del-proveedor"),
+            504,
+            "tiempo de espera agotado del proveedor",
+        ),
+        (
+            requests.ConnectionError("secreto-del-proveedor"),
+            502,
+            "fallo del proveedor",
+        ),
+    ],
+)
+def test_chat_maps_provider_errors_before_starting_the_stream(error, status_code, detail):
+    fake = FakeRuntime(ProviderErrorAsk(error))
+    with _client(fake) as (client, _):
+        response = client.post("/chat", json={"question": "pregunta"})
+
+    assert response.status_code == status_code
+    assert response.headers["content-type"].startswith("application/json")
+    assert response.json() == {"detail": detail}
+    assert "secreto-del-proveedor" not in response.text
+    assert "event:" not in response.text

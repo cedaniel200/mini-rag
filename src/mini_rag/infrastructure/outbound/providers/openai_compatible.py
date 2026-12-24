@@ -8,12 +8,21 @@ proveedor (URL base y campos extra del payload) viene del perfil, no de aquí.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping, Sequence
+import time
+from collections.abc import Callable, Iterator, Mapping, Sequence
 
 import requests
 
 from mini_rag.domain.models import EmbeddingInput
-from mini_rag.infrastructure.outbound.providers.config import ChatConfig, EmbeddingConfig
+from mini_rag.infrastructure.outbound.providers.config import (
+    DEFAULT_EMBEDDING_BATCH_SIZE,
+    DEFAULT_PROVIDER_BACKOFF,
+    DEFAULT_PROVIDER_MAX_RETRIES,
+    DEFAULT_PROVIDER_TIMEOUT,
+    ChatConfig,
+    EmbeddingConfig,
+)
+from mini_rag.infrastructure.outbound.providers.http import post_with_retries
 
 
 class _OpenAICompatibleHttp:
@@ -24,7 +33,10 @@ class _OpenAICompatibleHttp:
         api_key: str,
         base_url: str,
         session: requests.Session | None = None,
-        timeout: float = 60.0,
+        timeout: float = DEFAULT_PROVIDER_TIMEOUT,
+        max_retries: int = DEFAULT_PROVIDER_MAX_RETRIES,
+        backoff: float = DEFAULT_PROVIDER_BACKOFF,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if not api_key.strip():
             raise ValueError("la clave de API no puede estar vacía")
@@ -32,19 +44,36 @@ class _OpenAICompatibleHttp:
         self._base_url = base_url.rstrip("/")
         self._session = session or requests.Session()
         self._timeout = timeout
+        self._max_retries = max_retries
+        self._backoff = backoff
+        self._sleep = sleep
 
     def _post(self, path: str, payload: dict) -> dict:
-        response = self._session.post(
-            f"{self._base_url}{path}",
-            json=payload,
-            headers={"Authorization": f"Bearer {self._api_key}"},
-            timeout=self._timeout,
-        )
+        response = self._post_raw(path, payload)
         try:
             response.raise_for_status()
         except requests.HTTPError as error:
             raise requests.HTTPError(f"{error} — {response.text}", response=response) from error
         return response.json()
+
+    def _post_raw(
+        self,
+        path: str,
+        payload: dict,
+        *,
+        stream: bool = False,
+    ) -> requests.Response:
+        return post_with_retries(
+            self._session,
+            f"{self._base_url}{path}",
+            payload=payload,
+            headers={"Authorization": f"Bearer {self._api_key}"},
+            timeout=self._timeout,
+            max_retries=self._max_retries,
+            backoff=self._backoff,
+            sleep=self._sleep,
+            stream=stream,
+        )
 
 
 class OpenAIChatClient(_OpenAICompatibleHttp):
@@ -57,11 +86,22 @@ class OpenAIChatClient(_OpenAICompatibleHttp):
         base_url: str,
         extra: Mapping[str, object] | None = None,
         session: requests.Session | None = None,
-        timeout: float = 60.0,
+        timeout: float = DEFAULT_PROVIDER_TIMEOUT,
         temperature: float = 1.0,
         top_p: float = 0.95,
+        max_retries: int = DEFAULT_PROVIDER_MAX_RETRIES,
+        backoff: float = DEFAULT_PROVIDER_BACKOFF,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
-        super().__init__(api_key, base_url, session=session, timeout=timeout)
+        super().__init__(
+            api_key,
+            base_url,
+            session=session,
+            timeout=timeout,
+            max_retries=max_retries,
+            backoff=backoff,
+            sleep=sleep,
+        )
         self._model = model
         self._extra = dict(extra or {})
         self._temperature = temperature
@@ -77,6 +117,9 @@ class OpenAIChatClient(_OpenAICompatibleHttp):
             extra=config.provider.extra,
             temperature=config.temperature,
             top_p=config.top_p,
+            timeout=config.retry.timeout,
+            max_retries=config.retry.max_retries,
+            backoff=config.retry.backoff,
         )
 
     def complete(self, prompt: str) -> str:
@@ -87,13 +130,8 @@ class OpenAIChatClient(_OpenAICompatibleHttp):
     def stream(self, prompt: str) -> Iterator[str]:
         """Devuelve la respuesta en el orden en que llega (SSE del proveedor)."""
         payload = self._payload(prompt, stream=True)
-        with self._session.post(
-            f"{self._base_url}/chat/completions",
-            json=payload,
-            headers={"Authorization": f"Bearer {self._api_key}"},
-            timeout=self._timeout,
-            stream=True,
-        ) as response:
+        response = self._post_raw("/chat/completions", payload, stream=True)
+        with response:
             try:
                 response.raise_for_status()
             except requests.HTTPError as error:
@@ -134,11 +172,26 @@ class OpenAIEmbeddingClient(_OpenAICompatibleHttp):
         base_url: str,
         extra: Mapping[str, object] | None = None,
         session: requests.Session | None = None,
-        timeout: float = 60.0,
+        timeout: float = DEFAULT_PROVIDER_TIMEOUT,
+        max_retries: int = DEFAULT_PROVIDER_MAX_RETRIES,
+        backoff: float = DEFAULT_PROVIDER_BACKOFF,
+        sleep: Callable[[float], None] = time.sleep,
+        batch_size: int = DEFAULT_EMBEDDING_BATCH_SIZE,
     ) -> None:
-        super().__init__(api_key, base_url, session=session, timeout=timeout)
+        if batch_size < 1:
+            raise ValueError("batch_size debe ser mayor o igual a 1")
+        super().__init__(
+            api_key,
+            base_url,
+            session=session,
+            timeout=timeout,
+            max_retries=max_retries,
+            backoff=backoff,
+            sleep=sleep,
+        )
         self._model = model
         self._extra = dict(extra or {})
+        self._batch_size = batch_size
 
     @classmethod
     def from_config(cls, config: EmbeddingConfig) -> OpenAIEmbeddingClient:
@@ -148,18 +201,28 @@ class OpenAIEmbeddingClient(_OpenAICompatibleHttp):
             model=config.model,
             base_url=config.base_url,
             extra=config.provider.extra,
+            timeout=config.retry.timeout,
+            max_retries=config.retry.max_retries,
+            backoff=config.retry.backoff,
+            batch_size=config.batch_size,
         )
 
     def embed_documents(self, inputs: Sequence[EmbeddingInput]) -> list[list[float]]:
         """Devuelve un vector por fragmento, con el rol de documento."""
-        return self._embed(inputs, input_type="passage")
+        texts = [_text_of(item) for item in inputs]
+        if not texts:
+            return []
+        vectors: list[list[float]] = []
+        for start in range(0, len(texts), self._batch_size):
+            batch = texts[start : start + self._batch_size]
+            vectors.extend(self._embed_texts(batch, input_type="passage"))
+        return vectors
 
     def embed_query(self, input: EmbeddingInput) -> list[float]:
         """Devuelve el vector de la consulta, con el rol de consulta."""
-        return self._embed([input], input_type="query")[0]
+        return self._embed_texts([_text_of(input)], input_type="query")[0]
 
-    def _embed(self, inputs: Sequence[EmbeddingInput], input_type: str) -> list[list[float]]:
-        texts = [_text_of(item) for item in inputs]
+    def _embed_texts(self, texts: list[str], input_type: str) -> list[list[float]]:
         payload = {
             "model": self._model,
             "input": texts,

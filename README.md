@@ -100,6 +100,22 @@ MINI_RAG_EMBEDDING_PROVIDER=nvidia
 MINI_RAG_EMBEDDING_API_KEY=...
 ```
 
+### Reintentos, timeout y lotes
+
+Las peticiones a los proveedores reintentan con backoff exponencial y jitter
+ante `408`, `429`, `500`, `502`, `503` y `504`, y ante errores de red; no
+reintentan otros `4xx` (`400`, `401`, `403`, `404`, `422`…). Si la respuesta
+trae `Retry-After` numérico, se respeta (hasta 60 s). En streaming solo se
+reintenta la apertura antes del primer token, nunca a mitad del flujo. Los
+documentos se envían a embeddings por lotes.
+
+Variables (defaults entre paréntesis):
+
+- `MINI_RAG_PROVIDER_TIMEOUT` (60.0): timeout por petición, en segundos.
+- `MINI_RAG_PROVIDER_MAX_RETRIES` (2): reintentos; `0` los desactiva.
+- `MINI_RAG_PROVIDER_BACKOFF` (0.5): base del backoff, en segundos; `0` no espera.
+- `MINI_RAG_EMBEDDING_BATCH_SIZE` (64): textos por petición de embeddings.
+
 ### Agregar un proveedor
 
 Cada proveedor vive en su módulo en `infrastructure/outbound/providers/`.
@@ -261,6 +277,13 @@ pool de PostgreSQL) y se cierra al apagar. Comprueba la frescura del índice en
 cada petición y responde `409` si no corresponde a los documentos, modelo o
 pipeline actuales, indicando ejecutar `mini-rag-ingest`; reingestar no requiere
 reiniciar el servidor. Una configuración inválida impide arrancar.
+
+Si el proveedor falla al responder una pregunta, `/ask` y la preparación de
+`/chat` responden `502` con `{"detail": "fallo del proveedor"}`; si se agota el
+tiempo de espera, `504` con
+`{"detail": "tiempo de espera agotado del proveedor"}`. El detalle es genérico y
+no incluye el error interno del proveedor. Si el fallo ocurre con el stream ya
+abierto en `/chat`, se mantiene `event: error`.
 
 #### `POST /ask`
 

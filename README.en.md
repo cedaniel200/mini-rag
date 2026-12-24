@@ -100,6 +100,22 @@ MINI_RAG_EMBEDDING_PROVIDER=nvidia
 MINI_RAG_EMBEDDING_API_KEY=...
 ```
 
+### Retries, timeout and batches
+
+Provider requests retry with exponential backoff and jitter on `408`, `429`,
+`500`, `502`, `503` and `504`, and on network errors; other `4xx` responses
+(`400`, `401`, `403`, `404`, `422`…) are not retried. A numeric `Retry-After`
+response header is respected (up to 60 s). In streaming only opening before the
+first token is retried, never mid-stream. Documents are sent to embeddings in
+batches.
+
+Variables (defaults in parentheses):
+
+- `MINI_RAG_PROVIDER_TIMEOUT` (60.0): per-request timeout, in seconds.
+- `MINI_RAG_PROVIDER_MAX_RETRIES` (2): retries; `0` disables them.
+- `MINI_RAG_PROVIDER_BACKOFF` (0.5): backoff base, in seconds; `0` waits nothing.
+- `MINI_RAG_EMBEDDING_BATCH_SIZE` (64): texts per embeddings request.
+
 ### Adding a provider
 
 Each provider lives in its own module under `infrastructure/outbound/providers/`.
@@ -259,6 +275,12 @@ pool) and closed on shutdown. It checks index freshness on every request and
 responds `409` if it does not match the current documents, model or pipeline,
 telling the user to run `mini-rag-ingest`; re-ingesting does not require
 restarting the server. Invalid configuration prevents startup.
+
+If the provider fails while answering a question, `/ask` and `/chat`
+preparation respond `502` with `{"detail": "fallo del proveedor"}`; on timeout,
+`504` with `{"detail": "tiempo de espera agotado del proveedor"}`. The detail is
+generic and does not include the provider's internal error. If the failure
+happens with the `/chat` stream already open, it remains an `event: error`.
 
 #### `POST /ask`
 
