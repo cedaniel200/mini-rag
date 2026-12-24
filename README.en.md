@@ -50,10 +50,11 @@ available variables.
 
 ## Providers
 
-Chat supports OpenAI-compatible APIs (NVIDIA) and native providers such as
-Anthropic; embeddings use OpenAI-compatible APIs (NVIDIA). Chat and embeddings
-are configured separately, so they may use different providers, keys, URLs and
-models.
+Models are configured per capability and per provider. Registered providers:
+
+- **`nvidia`**: OpenAI-compatible; chat and embeddings (default profile).
+- **`gemini`**: OpenAI-compatible; chat and embeddings.
+- **`anthropic`**: native; chat only (no embeddings).
 
 To get started you only need `MINI_RAG_API_KEY`: the default profile is `nvidia`
 (base URL and models come from it). If either side uses another provider or
@@ -67,7 +68,18 @@ key, override it:
 
 The profile only provides the defaults: these variables override them.
 
-Example of chat with Anthropic and embeddings with NVIDIA (Anthropic does not
+Example with Gemini (OpenAI-compatible, chat and embeddings):
+
+```bash
+MINI_RAG_CHAT_PROVIDER=gemini
+MINI_RAG_CHAT_API_KEY=...
+MINI_RAG_CHAT_MODEL=gemini-3.8-flash
+MINI_RAG_EMBEDDING_PROVIDER=gemini
+MINI_RAG_EMBEDDING_API_KEY=...
+MINI_RAG_EMBEDDING_MODEL=gemini-embedding-2-preview
+```
+
+Example with Anthropic for chat and NVIDIA for embeddings (Anthropic does not
 offer embeddings):
 
 ```bash
@@ -78,16 +90,21 @@ MINI_RAG_EMBEDDING_PROVIDER=nvidia
 MINI_RAG_EMBEDDING_API_KEY=...
 ```
 
-Each provider lives in its own module under `infrastructure/outbound/providers/`
-(`nvidia.py` OpenAI-compatible; `anthropic.py`, native chat) with its profiles
-(`CHAT_PROFILE` and/or `EMBEDDING_PROFILE`) and its `build_chat` /
-`build_embedder` builders; `registry.py` imports them lazily.
-Adding a provider is creating its module and adding its registry entry; removing
-it is deleting both. A provider may offer a single capability (chat or
-embeddings); OpenAI-compatible ones reuse `openai_compatible.py`, and one with
-its own API implements its adapter. If a provider needs its own environment
-variables (region, deployment…), it reads and validates them in its module. If
-you remove the default provider, change `DEFAULT_PROVIDER` in
+### Adding a provider
+
+Each provider lives in its own module under `infrastructure/outbound/providers/`.
+Adding one is creating its module and adding its entry in `registry.py`; removing
+it is deleting both. If it needs its own environment variables (region,
+deployment…), it reads and validates them in its own module. A provider may
+offer a single capability (chat or embeddings).
+
+- **OpenAI-compatible**: only profile(s) (`CHAT_PROFILE` and/or
+  `EMBEDDING_PROFILE`) and `build_chat`/`build_embedder` reusing
+  `openai_compatible.py` (like `nvidia.py` or `gemini.py`).
+- **Own API (not OpenAI-compatible)**: profile(s) + an **adapter** implementing
+  `LanguageModel` and/or `Embedder` (like `anthropic.py`).
+
+If you remove the default provider, change `DEFAULT_PROVIDER` in
 `providers/config.py`.
 
 ## Vector store

@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 
 _MODULES: dict[str, str] = {
     "anthropic": "mini_rag.infrastructure.outbound.providers.anthropic",
+    "gemini": "mini_rag.infrastructure.outbound.providers.gemini",
     "nvidia": "mini_rag.infrastructure.outbound.providers.nvidia",
 }
 

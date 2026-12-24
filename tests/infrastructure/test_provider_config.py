@@ -139,7 +139,7 @@ def test_profiles_are_looked_up_case_insensitive():
 
 
 def test_registry_lists_the_providers():
-    assert provider_names() == ("anthropic", "nvidia")
+    assert provider_names() == ("anthropic", "gemini", "nvidia")
 
 
 def test_anthropic_chat_profile():
@@ -166,3 +166,31 @@ def test_build_chat_uses_the_native_anthropic_client(monkeypatch):
     client = build_chat(ChatConfig.from_env())
 
     assert isinstance(client, AnthropicChatClient)
+
+
+def test_gemini_profiles_use_the_openai_compatible_endpoint():
+    chat = get_chat_profile("gemini")
+    embeddings = get_embedding_profile("gemini")
+
+    assert chat.base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert chat.default_model == "gemini-3.8-flash"
+    assert chat.extra == {}
+    assert embeddings.base_url == chat.base_url
+    assert embeddings.default_model == "gemini-embedding-2-preview"
+    assert embeddings.extra == {}
+
+
+def test_build_gemini_reuses_the_openai_compatible_clients(monkeypatch):
+    from mini_rag.infrastructure.outbound.providers.openai_compatible import (
+        OpenAIChatClient,
+        OpenAIEmbeddingClient,
+    )
+    from mini_rag.infrastructure.outbound.providers.registry import build_embedder
+
+    monkeypatch.setenv("MINI_RAG_CHAT_PROVIDER", "gemini")
+    monkeypatch.setenv("MINI_RAG_CHAT_API_KEY", "clave-chat")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_PROVIDER", "gemini")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_API_KEY", "clave-embed")
+
+    assert isinstance(build_chat(ChatConfig.from_env()), OpenAIChatClient)
+    assert isinstance(build_embedder(EmbeddingConfig.from_env()), OpenAIEmbeddingClient)
