@@ -155,6 +155,18 @@ MINI_RAG_QDRANT_PATH=qdrant-data
 MINI_RAG_QDRANT_COLLECTION=mini_rag
 ```
 
+El nombre lógico de la colección es un **alias** que apunta a una colección
+física versionada (`<colección>__<id>`). Cada `replace` crea e indexa una
+colección nueva, cambia el alias de forma atómica con
+`update_collection_aliases` y después elimina las colecciones antiguas; si el
+`replace` está vacío, borra el alias y todas las colecciones asociadas y las
+búsquedas devuelven `[]`. Las búsquedas llaman directamente a `query_points`
+sobre el alias, sin `collection_exists` ni `get_collection`. Si existe una
+colección real con el nombre lógico (instalaciones anteriores a los alias), se
+migra en el siguiente `replace` eliminándola justo antes de crear el alias. En
+modo local, las operaciones del índice se serializan con un lock de proceso
+único para poder compartir el cliente entre hilos.
+
 Para usar **PostgreSQL con `pgvector`**:
 
 ```bash
@@ -170,9 +182,18 @@ MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
 ```
 
 Necesita la extensión `vector` en la base de datos: el adaptador ejecuta
-`CREATE EXTENSION IF NOT EXISTS vector` y recrea la tabla en `replace`. Usa un
-pool de conexiones (`psycopg_pool`) con `MINI_RAG_POSTGRES_POOL_MIN_SIZE` (por
-defecto `1`) y `MINI_RAG_POSTGRES_POOL_MAX_SIZE` (por defecto `10`).
+`CREATE EXTENSION IF NOT EXISTS vector` y `replace` hace un swap por staging en
+una única transacción. Serializa ingestas concurrentes con un advisory lock de
+PostgreSQL, crea la tabla staging `<tabla>__new`, inserta las filas, construye
+el índice HNSW y al final sustituye la tabla y renombra el índice (un rollback
+deja intacta la tabla anterior). El índice HNSW usa `vector` con
+`vector_cosine_ops` hasta 2000 dimensiones y `halfvec` de expresión con
+`halfvec_cosine_ops` hasta 4000, usando la búsqueda la misma expresión; por
+encima de 4000 dimensiones pgvector no permite índice ANN, se registra un
+warning en `mini_rag.postgres` y se usa búsqueda exacta. Un `replace` vacío
+elimina la tabla. Usa un pool de conexiones (`psycopg_pool`) con
+`MINI_RAG_POSTGRES_POOL_MIN_SIZE` (por defecto `1`) y
+`MINI_RAG_POSTGRES_POOL_MAX_SIZE` (por defecto `10`).
 
 Los tres implementan el puerto `ChunkIndex` (`replace` y `search`) y viven cada
 uno en su módulo (`numpy_index.py`, `qdrant_index.py`, `postgres_index.py`) con

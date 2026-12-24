@@ -155,6 +155,17 @@ MINI_RAG_QDRANT_PATH=qdrant-data
 MINI_RAG_QDRANT_COLLECTION=mini_rag
 ```
 
+The logical collection name is an **alias** pointing to a versioned physical
+collection (`<collection>__<id>`). Each `replace` creates and indexes a new
+collection, atomically switches the alias with `update_collection_aliases`, and
+then removes old collections; an empty `replace` deletes the alias and all
+associated collections and searches return `[]`. Searches call `query_points`
+directly on the alias, without `collection_exists` or `get_collection`. If a
+real collection with the logical name exists (installations predating aliases),
+it is migrated on the next `replace` by removing it just before creating the
+alias. In local mode, index operations are serialized by a single-process lock
+so the client can be shared between threads.
+
 To use **PostgreSQL with `pgvector`**:
 
 ```bash
@@ -170,8 +181,16 @@ MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
 ```
 
 It needs the `vector` extension in the database: the adapter runs
-`CREATE EXTENSION IF NOT EXISTS vector` and recreates the table on `replace`. It
-uses a connection pool (`psycopg_pool`) with
+`CREATE EXTENSION IF NOT EXISTS vector` and `replace` performs a staging swap
+in a single transaction. It serializes concurrent ingestions with a PostgreSQL
+advisory lock, creates the staging table `<table>__new`, inserts the rows,
+builds the HNSW index, and finally replaces the table and renames the index (a
+rollback leaves the previous table intact). The HNSW index uses `vector` with
+`vector_cosine_ops` up to 2000 dimensions and an expression `halfvec` index with
+`halfvec_cosine_ops` up to 4000, with searches using the same expression; above
+4000 dimensions pgvector cannot build an ANN index, a warning is logged to
+`mini_rag.postgres`, and exact search is used. An empty `replace` drops the
+table. It uses a connection pool (`psycopg_pool`) with
 `MINI_RAG_POSTGRES_POOL_MIN_SIZE` (default `1`) and
 `MINI_RAG_POSTGRES_POOL_MAX_SIZE` (default `10`).
 
