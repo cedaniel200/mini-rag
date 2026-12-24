@@ -19,7 +19,12 @@ from pathlib import Path
 
 import numpy as np
 
-from mini_rag.domain.models import Chunk, RetrievedChunk, SimilarityMetric
+from mini_rag.domain.models import (
+    DEFAULT_SIMILARITY_METRIC,
+    Chunk,
+    RetrievedChunk,
+    SimilarityMetric,
+)
 from mini_rag.domain.ports import ChunkIndex
 from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
 from mini_rag.infrastructure.outbound.index.config import similarity_metric_from_env
@@ -34,7 +39,7 @@ class NumpyIndexConfig:
     """Carpeta donde se guarda el índice numpy y su métrica de similitud."""
 
     path: Path
-    metric: SimilarityMetric = SimilarityMetric.COSINE
+    metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC
 
     @classmethod
     def from_env(cls) -> NumpyIndexConfig:
@@ -59,7 +64,7 @@ class NumpyIndex:
     """``ChunkIndex`` que ordena los fragmentos por la métrica configurada (coseno)."""
 
     def __init__(
-        self, path: Path | None = None, metric: SimilarityMetric = SimilarityMetric.COSINE
+        self, path: Path | None = None, metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC
     ) -> None:
         self._path = path
         self._metric = _supported_metric(metric)

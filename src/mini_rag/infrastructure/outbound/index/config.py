@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from mini_rag.domain.models import SimilarityMetric
+from mini_rag.domain.models import DEFAULT_SIMILARITY_METRIC, SimilarityMetric
 
 DEFAULT_VECTOR_STORE = "numpy"
 DEFAULT_MANIFEST_DIR = "index"
@@ -16,7 +16,7 @@ def similarity_metric_from_env() -> SimilarityMetric:
     """Lee ``MINI_RAG_EMBEDDING_METRIC`` (default coseno) con error claro."""
     raw = os.getenv("MINI_RAG_EMBEDDING_METRIC")
     if raw is None or not raw.strip():
-        return SimilarityMetric.COSINE
+        return DEFAULT_SIMILARITY_METRIC
     try:
         return SimilarityMetric.parse(raw)
     except ValueError as error:

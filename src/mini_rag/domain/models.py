@@ -33,6 +33,9 @@ class SimilarityMetric(StrEnum):
             ) from None
 
 
+DEFAULT_SIMILARITY_METRIC = SimilarityMetric.COSINE
+
+
 @dataclass(frozen=True, slots=True)
 class EmbeddingIdentity:
     """Proveedor, modelo, capacidades y métrica del espacio de embeddings."""
@@ -41,7 +44,7 @@ class EmbeddingIdentity:
     model: str
     modalities: tuple[str, ...] = ("text",)
     input_schema: str = EMBEDDING_INPUT_SCHEMA
-    metric: SimilarityMetric = SimilarityMetric.COSINE
+    metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC
 
     def __post_init__(self) -> None:
         if not self.provider.strip():

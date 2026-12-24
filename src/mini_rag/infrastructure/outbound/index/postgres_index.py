@@ -22,7 +22,12 @@ except ImportError as error:
         "PostgreSQL no está instalado. Instálalo con `uv sync --extra postgres`."
     ) from error
 
-from mini_rag.domain.models import Chunk, RetrievedChunk, SimilarityMetric
+from mini_rag.domain.models import (
+    DEFAULT_SIMILARITY_METRIC,
+    Chunk,
+    RetrievedChunk,
+    SimilarityMetric,
+)
 from mini_rag.domain.ports import ChunkIndex
 from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
 from mini_rag.infrastructure.outbound.index.config import similarity_metric_from_env
@@ -72,7 +77,7 @@ class PostgresVectorStoreConfig:
     table: str = DEFAULT_POSTGRES_TABLE
     pool_min_size: int = DEFAULT_POOL_MIN_SIZE
     pool_max_size: int = DEFAULT_POOL_MAX_SIZE
-    metric: SimilarityMetric = SimilarityMetric.COSINE
+    metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC
 
     def __post_init__(self) -> None:
         if not _TABLE_NAME.match(self.table):
@@ -153,7 +158,7 @@ class PostgresIndex:
         self,
         pool: ConnectionPool,
         table: str = DEFAULT_POSTGRES_TABLE,
-        metric: SimilarityMetric = SimilarityMetric.COSINE,
+        metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC,
     ) -> None:
         self._pool = pool
         self._metric = metric

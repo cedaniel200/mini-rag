@@ -12,7 +12,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from mini_rag.domain.models import SimilarityMetric
+from mini_rag.domain.models import DEFAULT_SIMILARITY_METRIC, SimilarityMetric
 from mini_rag.infrastructure.outbound.providers.registry import (
     get_chat_profile,
     get_embedding_profile,
@@ -113,7 +113,7 @@ class EmbeddingConfig:
     model: str
     retry: RetryConfig = field(default_factory=RetryConfig)
     batch_size: int = DEFAULT_EMBEDDING_BATCH_SIZE
-    metric: SimilarityMetric = SimilarityMetric.COSINE
+    metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC
 
     def __post_init__(self) -> None:
         if self.batch_size < 1:
@@ -143,7 +143,7 @@ class EmbeddingConfig:
 def _embedding_metric_from_env() -> SimilarityMetric:
     raw = os.getenv("MINI_RAG_EMBEDDING_METRIC")
     if raw is None or not raw.strip():
-        return SimilarityMetric.COSINE
+        return DEFAULT_SIMILARITY_METRIC
     try:
         return SimilarityMetric.parse(raw)
     except ValueError as error:

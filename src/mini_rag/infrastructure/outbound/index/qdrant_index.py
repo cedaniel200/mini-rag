@@ -19,7 +19,12 @@ except ImportError as error:
         "Qdrant no está instalado. Instálalo con `uv sync --extra qdrant`."
     ) from error
 
-from mini_rag.domain.models import Chunk, RetrievedChunk, SimilarityMetric
+from mini_rag.domain.models import (
+    DEFAULT_SIMILARITY_METRIC,
+    Chunk,
+    RetrievedChunk,
+    SimilarityMetric,
+)
 from mini_rag.domain.ports import ChunkIndex
 from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
 from mini_rag.infrastructure.outbound.index.config import similarity_metric_from_env
@@ -38,7 +43,7 @@ class QdrantIndexConfig:
     path: Path | None = None
     url: str | None = None
     api_key: str | None = None
-    metric: SimilarityMetric = SimilarityMetric.COSINE
+    metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC
 
     def __post_init__(self) -> None:
         if not self.collection.strip():
@@ -99,7 +104,7 @@ class QdrantIndex:
         client: QdrantClient,
         collection: str = "mini_rag",
         serialize: bool = True,
-        metric: SimilarityMetric = SimilarityMetric.COSINE,
+        metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC,
     ) -> None:
         self._client = client
         self._collection = collection
