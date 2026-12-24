@@ -63,3 +63,15 @@ jobs:
             exit 1
           fi
           echo "wheel verificado: $(basename "$wheel") trae el producto y no la capa interna"
+
+  docker:
+    name: Imagen Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepara .env
+        run: cp .env.example .env
+      - name: Valida Compose
+        run: docker compose config --quiet
+      - name: Construye la imagen
+        run: docker build -t mini-rag:ci .

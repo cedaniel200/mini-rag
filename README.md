@@ -652,6 +652,100 @@ así que se limita a borrar `evals/` y renombrar el workflow, sin crear rama.
   `MINI_RAG_API_KEY` (Settings → Secrets and variables → Actions) y deja el
   índice como artefacto.
 
+## Despliegue
+
+Requiere Docker con BuildKit y Docker Compose v2. Copia `.env.example` a `.env`
+y configura al menos `MINI_RAG_API_KEY` y `MINI_RAG_HTTP_API_KEY`: la
+autenticación Bearer está activa por defecto (`MINI_RAG_HTTP_AUTH=required`);
+`MINI_RAG_HTTP_AUTH=off` es solo para desarrollo local. Elige también
+proveedor de chat/embeddings y vector store según las secciones anteriores.
+`.env` no se versiona ni se incluye en la imagen.
+
+Imagen:
+
+```bash
+docker build -t mini-rag:local .
+```
+
+Para ejecutar la API con el store NumPy por defecto:
+
+```bash
+docker run -d --name mini-rag --env-file .env \
+  -p 127.0.0.1:8000:8000 \
+  -e MINI_RAG_HTTP_HOST=0.0.0.0 \
+  -e MINI_RAG_INDEX_DIR=/data/index \
+  -e MINI_RAG_MANIFEST_DIR=/data/index \
+  -e MINI_RAG_DOCUMENT=/data/documentos/documento.md \
+  -v mini_rag_index:/data/index \
+  -v "$PWD/documento.md:/data/documentos/documento.md:ro" \
+  mini-rag:local
+```
+
+Y para ingestar (job puntual con los mismos volúmenes y variables):
+
+```bash
+docker run --rm --env-file .env \
+  -e MINI_RAG_INDEX_DIR=/data/index \
+  -e MINI_RAG_MANIFEST_DIR=/data/index \
+  -e MINI_RAG_DOCUMENT=/data/documentos/documento.md \
+  -v mini_rag_index:/data/index \
+  -v "$PWD/documento.md:/data/documentos/documento.md:ro" \
+  mini-rag:local mini-rag-ingest
+```
+
+Compose (equivale a lo anterior y añade los stores opcionales):
+
+```bash
+cp .env.example .env   # una sola vez; edita claves y proveedor
+docker compose up -d --build api
+docker compose --profile ingest run --rm ingest
+```
+
+- **Qdrant:** en `.env` configura
+  `MINI_RAG_VECTOR_STORE=qdrant` y
+  `MINI_RAG_QDRANT_URL=http://qdrant:6333` (opcionalmente
+  `MINI_RAG_QDRANT_COLLECTION`). Arranca API y Qdrant con
+  `docker compose --profile qdrant up -d --build` e ingesta con
+  `docker compose --profile qdrant --profile ingest run --rm ingest`.
+- **PostgreSQL:** en `.env` configura `MINI_RAG_VECTOR_STORE=postgres` y
+  `MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@postgres:5432/mini_rag`
+  (las credenciales por defecto de `compose.yaml` son `mini_rag`/`mini_rag` y
+  base `mini_rag`; si las cambias con `MINI_RAG_POSTGRES_USER`,
+  `MINI_RAG_POSTGRES_PASSWORD` y `MINI_RAG_POSTGRES_DB`, ajusta la URL).
+  Arranca con `docker compose --profile postgres up -d --build` e ingesta con
+  `docker compose --profile postgres --profile ingest run --rm ingest`.
+
+`ingest` es un job puntual (`profiles: [ingest]`, sin `restart`): queda fuera
+por defecto y no permanece levantado. Reejecútalo cada vez que cambien los
+documentos, el modelo de embeddings, el chunker o el vector store; la API no
+ingiere. Tras reingestar no hace falta reiniciarla: comprueba la frescura en
+cada petición y responde `409` si el índice está obsoleto.
+
+Operación:
+
+- Los logs van a stdout en JSON de una línea (`docker compose logs -f api`).
+- `/health` es liveness (público, `200` mientras el proceso viva); `/ready` es
+  readiness (público, `503` si el índice está obsoleto o la dependencia no
+  responde). El `HEALTHCHECK` de la imagen y de `api` usa `/health`.
+- Al detenerse (`docker compose stop`/`down`), el lifespan cierra el pool de
+  PostgreSQL, el cliente de Qdrant y el índice.
+- `/ask` y `/chat` exigen `Authorization: Bearer` por defecto. El puerto de
+  `api` solo se publica en `127.0.0.1`; para exposición pública ponlo detrás de
+  un proxy inverso con TLS y rate limiting.
+- La imagen no incluye secretos ni `.env`; `.dockerignore` los excluye del
+  contexto de build.
+
+Límites de escala:
+
+- Varios procesos o réplicas sobre Qdrant: usa el servidor con
+  `MINI_RAG_QDRANT_URL`; no uses `MINI_RAG_QDRANT_PATH` con más de un proceso
+  porque el lock local es por proceso.
+- NumPy admite un solo escritor: no ejecutes ingestas concurrentes sobre el
+  mismo índice.
+- Con PostgreSQL cada worker abre su propio pool: ajusta
+  `MINI_RAG_POSTGRES_POOL_MAX_SIZE` (y `max_connections` del servidor) al número
+  de workers.
+
 ## Limitaciones
 
 - Una carpeta en `MINI_RAG_DOCUMENT` no se recorre en profundidad: solo sus
