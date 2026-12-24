@@ -110,7 +110,7 @@ class QdrantIndex:
         self._collection = collection
         self._collection_prefix = f"{collection}__"
         self._lock = threading.Lock() if serialize else None
-        self._metric = metric
+        self._distance = _distance_for(metric)
 
     def replace(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
         chunk_list = list(chunks)
@@ -122,7 +122,6 @@ class QdrantIndex:
             dimension == 0 or any(len(vector) != dimension for vector in vector_list)
         ):
             raise ValueError("todos los vectores deben tener la misma dimensión")
-        distance = _distance_for(self._metric)
 
         with self._lock or nullcontext():
             if not chunk_list:
@@ -134,7 +133,7 @@ class QdrantIndex:
             try:
                 self._client.create_collection(
                     collection_name=new_collection,
-                    vectors_config=models.VectorParams(size=dimension, distance=distance),
+                    vectors_config=models.VectorParams(size=dimension, distance=self._distance),
                 )
                 points = [
                     models.PointStruct(

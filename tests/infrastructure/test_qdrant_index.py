@@ -159,13 +159,11 @@ def test_local_index_can_be_shared_between_threads(tmp_path: Path):
     assert [result.chunk.section for result in results] == ["S4"]
 
 
-def test_unsupported_metric_raises_a_clear_error_during_replace():
+def test_unsupported_metric_raises_a_clear_error_on_construction():
     client = QdrantClient(":memory:")
-    index = QdrantIndex(client, collection="metrics", metric=cast(SimilarityMetric, "dot"))
-    chunk = Chunk.from_text(source="doc.md", section="Uno", text="Texto.")
 
     with pytest.raises(ValueError) as error:
-        index.replace([chunk], [[1.0, 0.0]])
+        QdrantIndex(client, collection="metrics", metric=cast(SimilarityMetric, "dot"))
 
     message = str(error.value)
     assert "qdrant" in message

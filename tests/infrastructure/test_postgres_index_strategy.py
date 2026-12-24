@@ -68,9 +68,5 @@ def test_distance_expression_uses_cosine_by_default_and_rejects_other_metrics():
 
 
 def test_index_rejects_an_unsupported_metric_before_touching_the_database():
-    index = PostgresIndex(None, metric=cast(SimilarityMetric, "dot"))
-
     with pytest.raises(ValueError, match="postgres"):
-        index.replace([], [])
-    with pytest.raises(ValueError, match="postgres"):
-        index.search([1.0, 0.0], limit=1)
+        PostgresIndex(None, metric=cast(SimilarityMetric, "dot"))

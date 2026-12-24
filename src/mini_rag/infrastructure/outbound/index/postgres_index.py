@@ -160,6 +160,7 @@ class PostgresIndex:
         table: str = DEFAULT_POSTGRES_TABLE,
         metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC,
     ) -> None:
+        _validate_metric(metric)
         self._pool = pool
         self._metric = metric
         self._table_name = short_identifier(table)
@@ -171,7 +172,6 @@ class PostgresIndex:
         self._staging = sql.Identifier(self._staging_name)
 
     def replace(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
-        _validate_metric(self._metric)
         chunk_list = list(chunks)
         vector_list = [[float(value) for value in vector] for vector in vectors]
         if len(chunk_list) != len(vector_list):
@@ -221,7 +221,6 @@ class PostgresIndex:
                 )
 
     def search(self, vector: Sequence[float], limit: int) -> list[RetrievedChunk]:
-        _validate_metric(self._metric)
         query = [float(value) for value in vector]
         with self._pool.connection() as connection:
             if limit <= 0 or not self._table_exists(connection):
