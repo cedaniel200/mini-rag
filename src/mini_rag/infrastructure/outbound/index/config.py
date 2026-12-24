@@ -23,7 +23,7 @@ class VectorStoreConfig:
 
     def fingerprint(self) -> str:
         """Identifica el almacén para invalidar el manifiesto si cambia."""
-        from mini_rag.infrastructure.index.registry import store_fingerprint
+        from mini_rag.infrastructure.outbound.index.registry import store_fingerprint
 
         return store_fingerprint(self.store)
 

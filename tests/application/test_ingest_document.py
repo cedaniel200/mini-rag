@@ -8,7 +8,7 @@ from mini_rag.domain.models import (
     IndexRecord,
     IngestionStep,
 )
-from mini_rag.infrastructure.document.chunkers import BlocksChunker, SizeLimitedChunker
+from mini_rag.infrastructure.outbound.document.chunkers import BlocksChunker, SizeLimitedChunker
 
 
 class FakeSource:

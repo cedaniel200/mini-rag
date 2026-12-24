@@ -1,7 +1,7 @@
 import pytest
 
 from mini_rag.domain.models import Chunk, ContentPart, MediaRef
-from mini_rag.infrastructure.index.numpy_index import NumpyIndex
+from mini_rag.infrastructure.outbound.index.numpy_index import NumpyIndex
 
 
 def _chunk(section: str) -> Chunk:

@@ -31,9 +31,9 @@ http = [
 ]
 
 [project.scripts]
-mini-rag = "mini_rag.cli.app:main"
-mini-rag-ingest = "mini_rag.ingestion.app:main"
-mini-rag-http = "mini_rag.http.server:main"
+mini-rag = "mini_rag.infrastructure.inbound.cli.app:main"
+mini-rag-ingest = "mini_rag.infrastructure.inbound.ingestion.app:main"
+mini-rag-http = "mini_rag.infrastructure.inbound.http.server:main"
 
 [build-system]
 requires = ["hatchling"]

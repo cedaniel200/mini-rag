@@ -13,7 +13,7 @@ from collections.abc import Iterator, Mapping, Sequence
 import requests
 
 from mini_rag.domain.models import EmbeddingInput
-from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
+from mini_rag.infrastructure.outbound.providers.config import ChatConfig, EmbeddingConfig
 
 
 class _OpenAICompatibleHttp:

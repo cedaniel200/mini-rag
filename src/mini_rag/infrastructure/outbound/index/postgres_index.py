@@ -21,7 +21,7 @@ except ImportError as error:
 
 from mini_rag.domain.models import Chunk, RetrievedChunk
 from mini_rag.domain.ports import ChunkIndex
-from mini_rag.infrastructure.index.codec import chunk_from_record, chunk_to_record
+from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
 
 DEFAULT_POSTGRES_TABLE = "mini_rag_chunks"
 _TABLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")

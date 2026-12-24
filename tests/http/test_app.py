@@ -6,7 +6,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from mini_rag.domain.models import Answer, Citation, MediaRef  # noqa: E402
-from mini_rag.http.app import create_app  # noqa: E402
+from mini_rag.infrastructure.inbound.http.app import create_app  # noqa: E402
 
 
 def _citation() -> Citation:

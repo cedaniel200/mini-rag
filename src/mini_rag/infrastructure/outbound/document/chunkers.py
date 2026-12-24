@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 from mini_rag.domain.models import Block, Chunk
 from mini_rag.domain.ports import Chunker
-from mini_rag.infrastructure.document.config import ChunkerConfig
+from mini_rag.infrastructure.outbound.document.config import ChunkerConfig
 
 
 class BlocksChunker:

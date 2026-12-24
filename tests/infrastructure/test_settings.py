@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from mini_rag.infrastructure.document.config import ChunkerConfig, DocumentSourceConfig
-from mini_rag.infrastructure.index.numpy_index import NumpyIndexConfig
+from mini_rag.infrastructure.outbound.document.config import ChunkerConfig, DocumentSourceConfig
+from mini_rag.infrastructure.outbound.index.numpy_index import NumpyIndexConfig
 from mini_rag.infrastructure.settings import Settings
 
 

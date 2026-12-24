@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from mini_rag.infrastructure.document.extractors import (
+from mini_rag.infrastructure.outbound.document.extractors import (
     MarkdownFileExtractor,
     PdfFileExtractor,
     TextFileExtractor,
@@ -120,7 +120,7 @@ def test_pdf_extractor_rejects_an_encrypted_pdf(tmp_path: Path, monkeypatch):
         is_encrypted = True
 
     monkeypatch.setattr(
-        "mini_rag.infrastructure.document.extractors.PdfReader", lambda path: FakeReader()
+        "mini_rag.infrastructure.outbound.document.extractors.PdfReader", lambda path: FakeReader()
     )
 
     with pytest.raises(ValueError, match="contraseña"):

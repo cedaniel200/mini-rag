@@ -7,7 +7,7 @@ from mini_rag.domain.models import (
     IndexRecord,
     IngestionStep,
 )
-from mini_rag.infrastructure.index.manifest import JsonManifest
+from mini_rag.infrastructure.outbound.index.manifest import JsonManifest
 
 
 def _record() -> IndexRecord:

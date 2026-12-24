@@ -14,7 +14,7 @@ def main() -> int:
     try:
         import uvicorn
 
-        from mini_rag.http.app import create_app
+        from mini_rag.infrastructure.inbound.http.app import create_app
     except ImportError as error:
         raise SystemExit("HTTP no está instalado. Instálalo con `uv sync --extra http`.") from error
 

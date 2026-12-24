@@ -1,7 +1,7 @@
 import pytest
 
-from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
-from mini_rag.infrastructure.providers.registry import (
+from mini_rag.infrastructure.outbound.providers.config import ChatConfig, EmbeddingConfig
+from mini_rag.infrastructure.outbound.providers.registry import (
     get_chat_profile,
     get_embedding_profile,
     provider_names,

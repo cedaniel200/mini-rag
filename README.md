@@ -66,7 +66,7 @@ sobrescribe:
 
 El perfil solo aporta los valores por defecto: estas variables los sobrescriben.
 
-Cada proveedor vive en su módulo en `infrastructure/providers/` (hoy
+Cada proveedor vive en su módulo en `infrastructure/outbound/providers/` (hoy
 `nvidia.py`) con sus perfiles (`CHAT_PROFILE` y/o `EMBEDDING_PROFILE`) y sus
 constructores `build_chat` / `build_embedder`; `registry.py` los carga de forma
 diferida. Agregar un proveedor es crear su módulo y añadir su entrada al
@@ -121,9 +121,9 @@ manifiesto (`MINI_RAG_MANIFEST_DIR/manifest.json`) guarda el vector store en
 `ingestion_pipeline`: cambiar de vector store obliga a reingestar.
 
 Para añadir otro (por ejemplo Milvus): crea un módulo en
-`infrastructure/index/` que exponga `config_from_env()` y `create_index(config)`
+`infrastructure/outbound/index/` que exponga `config_from_env()` y `create_index(config)`
 con su configuración y adaptador, añade su entrada en
-`infrastructure/index/registry.py` y súmalo a las pruebas de contrato
+`infrastructure/outbound/index/registry.py` y súmalo a las pruebas de contrato
 (`tests/infrastructure/test_chunk_index_contract.py`). Para quitar un store basta
 borrar su módulo y su entrada del registro. El dominio y los casos de uso no
 cambian.
@@ -170,7 +170,7 @@ El endpoint HTTP es opcional y está separado de la CLI:
 
 ```bash
 uv sync --extra http       # ya está con `uv sync --all-extras`
-uv run mini-rag-http       # o: uv run python -m mini_rag.http
+uv run mini-rag-http       # o: uv run python -m mini_rag.infrastructure.inbound.http
 ```
 
 Variables: `MINI_RAG_HTTP_HOST` (por defecto `127.0.0.1`) y
@@ -182,16 +182,17 @@ Variables: `MINI_RAG_HTTP_HOST` (por defecto `127.0.0.1`) y
   `event: error`.
 - `GET /health` → `{"status": "ok"}`.
 
-La ingesta (`ingestion/`, script `mini-rag-ingest`), la CLI de consultas
-(`cli/`, script `mini-rag`) y el HTTP (`http/`, script `mini-rag-http`) son
+La ingesta (`infrastructure/inbound/ingestion/`, script `mini-rag-ingest`), la
+CLI de consultas (`infrastructure/inbound/cli/`, script `mini-rag`) y el HTTP
+(`infrastructure/inbound/http/`, script `mini-rag-http`) son
 adaptadores de entrada separados: todos llaman a los mismos casos de uso y
 `wiring.py`. Para quitar uno:
 
-- **Quitar HTTP**: borra `src/mini_rag/http/`, el extra `http`, el script
+- **Quitar HTTP**: borra `src/mini_rag/infrastructure/inbound/http/`, el extra `http`, el script
   `mini-rag-http` y `tests/http/`.
-- **Quitar CLI**: borra `src/mini_rag/cli/`, el script `mini-rag` y sus tests; el
+- **Quitar CLI**: borra `src/mini_rag/infrastructure/inbound/cli/`, el script `mini-rag` y sus tests; el
   endpoint sigue funcionando y `mini-rag-ingest` sigue indexando.
-- **Quitar ingesta**: borra `src/mini_rag/ingestion/`, el script `mini-rag-ingest`
+- **Quitar ingesta**: borra `src/mini_rag/infrastructure/inbound/ingestion/`, el script `mini-rag-ingest`
   y sus tests.
 
 `mini_rag.qa` es una superficie interna común (no depende de CLI ni HTTP); se
@@ -258,27 +259,48 @@ otros documentos o a otro modelo de embeddings.
 
 ```text
 src/mini_rag/
-├── domain/           # modelos y puertos, sin dependencias
-├── application/      # casos de uso: ingesta, recuperación y consulta
-├── infrastructure/   # proveedores de modelos, índices, lectura de archivos
-├── ingestion/        # entrada de ingesta (indexa documentos)
-├── cli/              # entrada de línea de comandos (ask)
-├── http/             # endpoint HTTP opcional (FastAPI)
-├── presentation/     # utilidades compartidas (limpieza de Markdown)
-└── qa/               # comandos internos: traza y recuperación
-docs/                 # ejemplo visual de la CLI
-scripts/              # prepara la rama de práctica
-documento.md          # documento de ejemplo
-index/                # generado por `ingest`; no se versiona
-traces/               # trazas de la superficie interna; no se versiona
+├── domain/                    # modelos y puertos, sin dependencias
+├── application/               # casos de uso: ingesta, recuperación y consulta
+├── infrastructure/
+│   ├── inbound/               # adaptadores de entrada
+│   │   ├── cli/               # `mini-rag` (ask)
+│   │   ├── http/              # `mini-rag-http` (FastAPI)
+│   │   └── ingestion/         # `mini-rag-ingest`
+│   ├── outbound/              # adaptadores de salida
+│   │   ├── document/          # extractores, parsers, chunkers
+│   │   ├── index/             # NumPy, Qdrant, PostgreSQL y manifiesto
+│   │   └── providers/         # perfiles y clientes de modelos
+│   ├── presentation/          # utilidad compartida de presentación (Markdown)
+│   ├── settings.py            # configuración de la aplicación
+│   └── wiring.py              # raíz de composición
+└── qa/                        # comandos internos: traza y recuperación
+docs/                          # ejemplo visual de la CLI
+scripts/                       # prepara la rama de práctica
+documento.md                   # documento de ejemplo
+index/                         # generado por `ingest`; no se versiona
+traces/                        # trazas de la superficie interna; no se versiona
 ```
+
+### Arquitectura
+
+Las dependencias apuntan hacia dentro:
+
+- **`domain/`**: modelos y puertos; solo depende de la biblioteca estándar.
+- **`application/`**: casos de uso; depende solo de `domain`.
+- **`infrastructure/outbound/`**: implementa los puertos (documentos, índices, proveedores); depende de `domain`.
+- **`infrastructure/inbound/`**: entrada (`cli`, `http`, `ingestion`); llama a `application` y a `wiring`, y no importa `outbound` directamente.
+- **`infrastructure/presentation/`**: utilidades puras compartidas; sin dependencias externas.
+- **`infrastructure/wiring.py`**: única raíz de composición que conecta entrada y salida.
+- **`qa/`**: superficie interna de inspección, fuera del wheel.
+
+`tests/architecture/test_layers.py` comprueba estas reglas (incluido que `inbound` y `outbound` no se importen entre sí).
 
 ## Decisiones
 
 - **Vector store intercambiable**: `ChunkIndex` (`replace`/`search`) tiene tres
   implementaciones: `NumpyIndex` (por defecto, sin servicios), `QdrantIndex` y
   `PostgresIndex` con `pgvector` (opcionales). Cada una vive con su
-  configuración y adaptador en su módulo y se registra en `index/registry.py`
+  configuración y adaptador en su módulo y se registra en `outbound/index/registry.py`
   con import diferido. `MINI_RAG_VECTOR_STORE` elige y el vector store queda en
   `ingestion_pipeline`; cambiarlo obliga a reingestar. Añadir otro (p. ej.
   Milvus) es un módulo nuevo + una entrada en el registro; quitarlo es borrar
@@ -286,12 +308,12 @@ traces/               # trazas de la superficie interna; no se versiona
 - **CLI, HTTP e ingesta separados**: son adaptadores de entrada sobre los mismos
   casos de uso; la ingesta es un proceso batch aparte (`mini-rag-ingest`) y
   `mini_rag.qa` es interno y común. Cada uno se puede quitar sin tocar el núcleo.
-- **Utilidades de presentación compartidas**: `presentation/markdown.py` concentra
+- **Utilidades de presentación compartidas**: `infrastructure/presentation/markdown.py` concentra
   la limpieza de Markdown (texto completo y flujo incremental), reutilizable por
   cualquier adaptador de entrada.
 - **Proveedor por perfil, por capacidad y enchufable**: chat y embeddings se
   configuran por separado (proveedor, clave, URL y modelo). Cada proveedor vive
-  con sus perfiles y adaptador en su módulo (`infrastructure/providers/nvidia.py`)
+  con sus perfiles y adaptador en su módulo (`infrastructure/outbound/providers/nvidia.py`)
   y se registra en `registry.py` con import diferido; sumar uno es un módulo y
   una entrada, quitarlo es borrar ambos. Los compatibles con OpenAI reutilizan
   `openai_compatible.py`; uno con API propia implementa su adaptador.

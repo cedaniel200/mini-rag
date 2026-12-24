@@ -14,9 +14,9 @@ pytest.importorskip("pgvector")
 import psycopg  # noqa: E402
 from pgvector.psycopg import register_vector  # noqa: E402
 
-from mini_rag.infrastructure.index.config import VectorStoreConfig  # noqa: E402
-from mini_rag.infrastructure.index.factory import build_vector_store  # noqa: E402
-from mini_rag.infrastructure.index.postgres_index import PostgresIndex  # noqa: E402
+from mini_rag.infrastructure.outbound.index.config import VectorStoreConfig  # noqa: E402
+from mini_rag.infrastructure.outbound.index.factory import build_vector_store  # noqa: E402
+from mini_rag.infrastructure.outbound.index.postgres_index import PostgresIndex  # noqa: E402
 
 
 def _connect():

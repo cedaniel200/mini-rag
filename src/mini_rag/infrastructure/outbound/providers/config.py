@@ -11,7 +11,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from mini_rag.infrastructure.providers.registry import (
+from mini_rag.infrastructure.outbound.providers.registry import (
     get_chat_profile,
     get_embedding_profile,
 )
