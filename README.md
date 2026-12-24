@@ -145,6 +145,25 @@ Secciones consultadas: Composición
 Si no hay índice o el documento cambió desde la última ingesta, `ask` lo detecta
 y pide ejecutar `ingest` antes de responder.
 
+Para ver la respuesta en fragmentos según se generan:
+
+```bash
+uv run python app.py ask --stream "¿Cuánta agua tiene la miel?"
+```
+
+En modo `--stream` el texto se imprime según llega y se le quita el formato
+Markdown de forma incremental (mismas reglas que el modo normal); las secciones
+consultadas se muestran al final.
+
+Por defecto el CLI quita el formato Markdown para que se lea en cualquier
+terminal. Si tu visor lo renderiza (o quieres el Markdown crudo):
+
+```bash
+uv run mini-rag ask --markdown "¿Cuánta agua tiene la miel?"
+```
+
+`--markdown` también aplica con `--stream` (los fragmentos salen tal cual).
+
 ## Endpoint HTTP
 
 El endpoint HTTP es opcional y está separado de la CLI:
@@ -173,7 +192,6 @@ separados: ambos llaman a los mismos casos de uso y `wiring.py`. Para quitar uno
 
 `mini_rag.qa` es una superficie interna común (no depende de CLI ni HTTP); se
 puede conservar o borrar aparte según el fork.
-
 ## Automatización (interno)
 
 Para el pipeline de evaluación —el eval que corre en CI— y para inspeccionar el
