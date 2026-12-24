@@ -55,6 +55,24 @@ class FakeSession:
         return FakeResponse(self.payload, self.status_code, self.text)
 
 
+class SequenceSession:
+    def __init__(self, responses):
+        self._responses = list(responses)
+        self.calls = []
+
+    def post(self, url, json=None, headers=None, timeout=None, stream=False):
+        self.calls.append(
+            {"url": url, "json": json, "headers": headers, "stream": stream, "timeout": timeout}
+        )
+        if len(self._responses) > 1:
+            step = self._responses.pop(0)
+        else:
+            step = self._responses[0]
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+
 def _client(session) -> AnthropicChatClient:
     return AnthropicChatClient("key", "claude-test", BASE_URL, session=session)
 
@@ -157,6 +175,78 @@ def test_rejects_an_empty_api_key():
         AnthropicChatClient("   ", "claude-test", BASE_URL)
 
 
+def test_complete_retries_429_then_succeeds():
+    session = SequenceSession(
+        [
+            FakeResponse({}, status_code=429, text='{"error": "busy"}'),
+            FakeResponse({"content": [{"type": "text", "text": "Hola"}]}),
+        ]
+    )
+    sleeps = []
+    client = AnthropicChatClient(
+        "key",
+        "claude-test",
+        BASE_URL,
+        session=session,
+        max_retries=1,
+        backoff=0.2,
+        sleep=sleeps.append,
+    )
+
+    assert client.complete("prompt") == "Hola"
+    assert len(session.calls) == 2
+    assert len(sleeps) == 1
+
+
+def test_complete_does_not_retry_400():
+    session = SequenceSession([FakeResponse({}, status_code=400, text='{"error": "bad"}')])
+    sleeps = []
+    client = AnthropicChatClient(
+        "key",
+        "claude-test",
+        BASE_URL,
+        session=session,
+        max_retries=2,
+        backoff=0.2,
+        sleep=sleeps.append,
+    )
+
+    with pytest.raises(requests.HTTPError) as error:
+        client.complete("prompt")
+
+    assert len(session.calls) == 1
+    assert sleeps == []
+    assert "bad" in str(error.value)
+
+
+def test_stream_retries_opening_before_the_first_token():
+    lines = [
+        ('data: {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Hola"}}'),
+        'data: {"type": "message_stop"}',
+    ]
+    session = SequenceSession(
+        [
+            FakeStreamResponse([], status_code=503, text="overloaded"),
+            FakeStreamResponse(lines),
+        ]
+    )
+    sleeps = []
+    client = AnthropicChatClient(
+        "key",
+        "claude-test",
+        BASE_URL,
+        session=session,
+        max_retries=1,
+        backoff=0.2,
+        sleep=sleeps.append,
+    )
+
+    assert list(client.stream("prompt")) == ["Hola"]
+    assert len(session.calls) == 2
+    assert all(call["stream"] is True for call in session.calls)
+    assert len(sleeps) == 1
+
+
 def test_from_config_reads_the_profile_version():
     config = ChatConfig(
         provider=get_chat_profile("anthropic"),
@@ -170,3 +260,21 @@ def test_from_config_reads_the_profile_version():
     client = AnthropicChatClient.from_config(config)
 
     assert client._anthropic_version == "2026-10-21"
+
+
+def test_from_config_propagates_retry_settings():
+    from mini_rag.infrastructure.outbound.providers.config import RetryConfig
+
+    config = ChatConfig(
+        provider=get_chat_profile("anthropic"),
+        api_key="key",
+        base_url=BASE_URL,
+        model="claude-test",
+        temperature=1.0,
+        top_p=0.95,
+        retry=RetryConfig(timeout=5.0, max_retries=4, backoff=1.5),
+    )
+
+    client = AnthropicChatClient.from_config(config)
+
+    assert (client._timeout, client._max_retries, client._backoff) == (5.0, 4, 1.5)

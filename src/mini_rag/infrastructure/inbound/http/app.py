@@ -6,6 +6,7 @@ import json
 from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager
 
+import requests
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -73,6 +74,8 @@ def create_app(runtime_factory: Callable[[], AskRuntime] | None = None) -> FastA
             answer = runtime.ask(request.question)
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
+        except requests.RequestException as error:
+            raise _provider_error(error) from error
         return {
             "answer": answer.text,
             "citations": [_citation_payload(citation) for citation in answer.citations],
@@ -87,6 +90,8 @@ def create_app(runtime_factory: Callable[[], AskRuntime] | None = None) -> FastA
             citations, tokens = runtime.ask.stream(request.question)
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
+        except requests.RequestException as error:
+            raise _provider_error(error) from error
         return StreamingResponse(
             _events(citations, tokens),
             media_type="text/event-stream",
@@ -118,6 +123,12 @@ def _ensure_fresh(runtime: AskRuntime) -> None:
             status_code=409,
             detail=f"{error}. Ejecuta `mini-rag-ingest`.",
         ) from error
+
+
+def _provider_error(error: requests.RequestException) -> HTTPException:
+    if isinstance(error, requests.Timeout):
+        return HTTPException(status_code=504, detail="tiempo de espera agotado del proveedor")
+    return HTTPException(status_code=502, detail="fallo del proveedor")
 
 
 def _citation_payload(citation: Citation) -> dict[str, object]:

@@ -7,15 +7,20 @@ cabeceras y otra forma de respuesta. El perfil declara su versión de API.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 
 import requests
 
 from mini_rag.domain.ports import LanguageModel
 from mini_rag.infrastructure.outbound.providers.config import (
+    DEFAULT_PROVIDER_BACKOFF,
+    DEFAULT_PROVIDER_MAX_RETRIES,
+    DEFAULT_PROVIDER_TIMEOUT,
     ChatConfig,
     ProviderProfile,
 )
+from mini_rag.infrastructure.outbound.providers.http import post_with_retries
 
 DEFAULT_ANTHROPIC_VERSION = "2026-10-21"
 DEFAULT_MAX_TOKENS = 512
@@ -39,7 +44,10 @@ class AnthropicChatClient:
         anthropic_version: str = DEFAULT_ANTHROPIC_VERSION,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         session: requests.Session | None = None,
-        timeout: float = 60.0,
+        timeout: float = DEFAULT_PROVIDER_TIMEOUT,
+        max_retries: int = DEFAULT_PROVIDER_MAX_RETRIES,
+        backoff: float = DEFAULT_PROVIDER_BACKOFF,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if not api_key.strip():
             raise ValueError("la clave de API no puede estar vacía")
@@ -50,6 +58,9 @@ class AnthropicChatClient:
         self._max_tokens = max_tokens
         self._session = session or requests.Session()
         self._timeout = timeout
+        self._max_retries = max_retries
+        self._backoff = backoff
+        self._sleep = sleep
 
     @classmethod
     def from_config(cls, config: ChatConfig) -> AnthropicChatClient:
@@ -61,6 +72,9 @@ class AnthropicChatClient:
             anthropic_version=str(
                 config.provider.extra.get("anthropic_version", DEFAULT_ANTHROPIC_VERSION)
             ),
+            timeout=config.retry.timeout,
+            max_retries=config.retry.max_retries,
+            backoff=config.retry.backoff,
         )
 
     def complete(self, prompt: str) -> str:
@@ -71,13 +85,8 @@ class AnthropicChatClient:
     def stream(self, prompt: str) -> Iterator[str]:
         """Emite los ``text_delta`` del stream SSE nativo de Anthropic."""
         payload = self._payload(prompt, stream=True)
-        with self._session.post(
-            f"{self._base_url}/messages",
-            json=payload,
-            headers=self._headers(),
-            timeout=self._timeout,
-            stream=True,
-        ) as response:
+        response = self._post_raw(payload, stream=True)
+        with response:
             try:
                 response.raise_for_status()
             except requests.HTTPError as error:
@@ -121,17 +130,25 @@ class AnthropicChatClient:
         }
 
     def _post(self, payload: dict) -> dict:
-        response = self._session.post(
-            f"{self._base_url}/messages",
-            json=payload,
-            headers=self._headers(),
-            timeout=self._timeout,
-        )
+        response = self._post_raw(payload)
         try:
             response.raise_for_status()
         except requests.HTTPError as error:
             raise requests.HTTPError(f"{error} — {response.text}", response=response) from error
         return response.json()
+
+    def _post_raw(self, payload: dict, *, stream: bool = False) -> requests.Response:
+        return post_with_retries(
+            self._session,
+            f"{self._base_url}/messages",
+            payload=payload,
+            headers=self._headers(),
+            timeout=self._timeout,
+            max_retries=self._max_retries,
+            backoff=self._backoff,
+            sleep=self._sleep,
+            stream=stream,
+        )
 
 
 def _text_from_content(content: object) -> str:

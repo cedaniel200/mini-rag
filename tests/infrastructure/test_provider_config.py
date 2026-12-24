@@ -1,6 +1,10 @@
 import pytest
 
-from mini_rag.infrastructure.outbound.providers.config import ChatConfig, EmbeddingConfig
+from mini_rag.infrastructure.outbound.providers.config import (
+    ChatConfig,
+    EmbeddingConfig,
+    RetryConfig,
+)
 from mini_rag.infrastructure.outbound.providers.registry import (
     build_chat,
     get_chat_profile,
@@ -23,6 +27,10 @@ def _clean_env(monkeypatch):
         "MINI_RAG_EMBEDDING_BASE_URL",
         "MINI_RAG_EMBEDDING_MODEL",
         "MINI_RAG_API_KEY",
+        "MINI_RAG_PROVIDER_TIMEOUT",
+        "MINI_RAG_PROVIDER_MAX_RETRIES",
+        "MINI_RAG_PROVIDER_BACKOFF",
+        "MINI_RAG_EMBEDDING_BATCH_SIZE",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -124,6 +132,111 @@ def test_chat_and_embeddings_are_configured_independently(monkeypatch):
     with pytest.raises(ValueError) as error:
         EmbeddingConfig.from_env()
     assert "embeddings" in str(error.value)
+
+
+# --- Reintentos y lotes ------------------------------------------------
+
+
+def test_provider_retry_and_batch_defaults(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_CHAT_API_KEY", "clave")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_API_KEY", "clave")
+
+    chat = ChatConfig.from_env()
+    embeddings = EmbeddingConfig.from_env()
+
+    assert chat.retry == RetryConfig()
+    assert (chat.retry.timeout, chat.retry.max_retries, chat.retry.backoff) == (60.0, 2, 0.5)
+    assert embeddings.retry == RetryConfig()
+    assert embeddings.batch_size == 64
+
+
+def test_provider_retry_and_batch_settings_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_CHAT_API_KEY", "clave")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_API_KEY", "clave")
+    monkeypatch.setenv("MINI_RAG_PROVIDER_TIMEOUT", "12.5")
+    monkeypatch.setenv("MINI_RAG_PROVIDER_MAX_RETRIES", "4")
+    monkeypatch.setenv("MINI_RAG_PROVIDER_BACKOFF", "1.25")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_BATCH_SIZE", "16")
+
+    chat = ChatConfig.from_env()
+    embeddings = EmbeddingConfig.from_env()
+
+    assert chat.retry == RetryConfig(timeout=12.5, max_retries=4, backoff=1.25)
+    assert embeddings.retry == chat.retry
+    assert embeddings.batch_size == 16
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "variable"),
+    [
+        ({"timeout": 0}, "MINI_RAG_PROVIDER_TIMEOUT"),
+        ({"timeout": -5}, "MINI_RAG_PROVIDER_TIMEOUT"),
+        ({"max_retries": -1}, "MINI_RAG_PROVIDER_MAX_RETRIES"),
+        ({"backoff": -0.1}, "MINI_RAG_PROVIDER_BACKOFF"),
+    ],
+)
+def test_retry_config_rejects_invalid_values(kwargs, variable):
+    with pytest.raises(ValueError, match=variable):
+        RetryConfig(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [
+        ("MINI_RAG_PROVIDER_TIMEOUT", "0"),
+        ("MINI_RAG_PROVIDER_TIMEOUT", "-1"),
+        ("MINI_RAG_PROVIDER_MAX_RETRIES", "-1"),
+        ("MINI_RAG_PROVIDER_BACKOFF", "-0.5"),
+    ],
+)
+def test_invalid_retry_values_from_env_mention_the_variable(monkeypatch, variable, value):
+    monkeypatch.setenv("MINI_RAG_CHAT_API_KEY", "clave")
+    monkeypatch.setenv(variable, value)
+
+    with pytest.raises(ValueError, match=variable):
+        ChatConfig.from_env()
+
+
+@pytest.mark.parametrize(
+    ("variable", "value", "reader"),
+    [
+        ("MINI_RAG_PROVIDER_TIMEOUT", "rapido", "chat"),
+        ("MINI_RAG_PROVIDER_MAX_RETRIES", "dos", "chat"),
+        ("MINI_RAG_PROVIDER_MAX_RETRIES", "1.5", "chat"),
+        ("MINI_RAG_PROVIDER_BACKOFF", "mucho", "chat"),
+        ("MINI_RAG_EMBEDDING_BATCH_SIZE", "muchos", "embeddings"),
+        ("MINI_RAG_EMBEDDING_BATCH_SIZE", "2.5", "embeddings"),
+    ],
+)
+def test_non_numeric_env_values_raise_a_clear_error(monkeypatch, variable, value, reader):
+    monkeypatch.setenv("MINI_RAG_CHAT_API_KEY", "clave")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_API_KEY", "clave")
+    monkeypatch.setenv(variable, value)
+
+    with pytest.raises(ValueError, match=variable):
+        if reader == "chat":
+            ChatConfig.from_env()
+        else:
+            EmbeddingConfig.from_env()
+
+
+def test_embedding_batch_size_rejects_values_below_one_from_env(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_API_KEY", "clave")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_BATCH_SIZE", "0")
+
+    with pytest.raises(ValueError, match="MINI_RAG_EMBEDDING_BATCH_SIZE"):
+        EmbeddingConfig.from_env()
+
+
+def test_embedding_config_rejects_batch_size_below_one():
+    with pytest.raises(ValueError, match="MINI_RAG_EMBEDDING_BATCH_SIZE"):
+        EmbeddingConfig(
+            provider=get_embedding_profile("nvidia"),
+            api_key="clave",
+            base_url="https://api.example/v1",
+            model="embed",
+            batch_size=0,
+        )
 
 
 # --- Perfiles -----------------------------------------------------------
