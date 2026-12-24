@@ -50,7 +50,8 @@ variables disponibles.
 
 ## Proveedores
 
-El cliente habla con APIs compatibles con OpenAI (chat y embeddings). Chat y
+El chat admite APIs compatibles con OpenAI (NVIDIA) y proveedores nativos como
+Anthropic; los embeddings usan APIs compatibles con OpenAI (NVIDIA). Chat y
 embeddings se configuran por separado, así que pueden usar proveedores, claves,
 URLs y modelos distintos.
 
@@ -66,8 +67,20 @@ sobrescribe:
 
 El perfil solo aporta los valores por defecto: estas variables los sobrescriben.
 
-Cada proveedor vive en su módulo en `infrastructure/outbound/providers/` (hoy
-`nvidia.py`) con sus perfiles (`CHAT_PROFILE` y/o `EMBEDDING_PROFILE`) y sus
+Ejemplo de chat con Anthropic y embeddings con NVIDIA (Anthropic no ofrece
+embeddings):
+
+```bash
+MINI_RAG_CHAT_PROVIDER=anthropic
+MINI_RAG_CHAT_API_KEY=...
+MINI_RAG_CHAT_MODEL=claude-sonnet-5-5
+MINI_RAG_EMBEDDING_PROVIDER=nvidia
+MINI_RAG_EMBEDDING_API_KEY=...
+```
+
+Cada proveedor vive en su módulo en `infrastructure/outbound/providers/`
+(`nvidia.py` compatible con OpenAI; `anthropic.py`, chat nativo) con sus
+perfiles (`CHAT_PROFILE` y/o `EMBEDDING_PROFILE`) y sus
 constructores `build_chat` / `build_embedder`; `registry.py` los carga de forma
 diferida. Agregar un proveedor es crear su módulo y añadir su entrada al
 registro; quitarlo es borrar ambos. Un proveedor puede ofrecer solo una

@@ -22,13 +22,14 @@ if TYPE_CHECKING:
     )
 
 _MODULES: dict[str, str] = {
+    "anthropic": "mini_rag.infrastructure.outbound.providers.anthropic",
     "nvidia": "mini_rag.infrastructure.outbound.providers.nvidia",
 }
 
 
 def provider_names() -> tuple[str, ...]:
     """Nombres de los proveedores registrados."""
-    return tuple(_MODULES)
+    return tuple(sorted(_MODULES))
 
 
 def get_chat_profile(name: str) -> ProviderProfile:
