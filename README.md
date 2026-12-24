@@ -274,6 +274,23 @@ responde `409` si el índice no corresponde, indicando ejecutar
 La CLI `mini-rag ask` falla hasta que ejecutes la ingesta: el índice guardado
 corresponde a otros documentos o a otro modelo de embeddings.
 
+### Caché de embeddings
+
+La ingesta guarda los vectores de los fragmentos en una caché SQLite persistente
+en `<MINI_RAG_MANIFEST_DIR>/embedding-cache.sqlite3` (por defecto
+`index/embedding-cache.sqlite3`). Se configura con
+`MINI_RAG_EMBEDDING_CACHE` (ruta del archivo, o `off` para desactivarla). La
+clave de cada vector combina la identidad de embeddings (proveedor, modelo,
+modalidades, esquema de entrada y métrica) con el contenido de la entrada sin
+incluir su localización: si cambias el modelo o la métrica, las claves cambian y
+la caché se invalida sola. La caché se consulta y se escribe por lotes: los
+fragmentos sin cambios se reutilizan y solo se vectorizan los nuevos o
+cambiados. No evita el
+`replace` del índice: la reindexación se ejecuta igual, pero sin volver a pedir
+al proveedor los vectores ya conocidos. Si la caché falla, la ingesta continúa
+con el embedder real y registra un warning en `mini_rag.cache`; las consultas no
+se cachean. Para limpiarla basta borrar el archivo.
+
 ## Uso
 
 El índice ya ingerido se consulta de dos formas: la **CLI** y el **endpoint HTTP**.
@@ -532,6 +549,7 @@ src/mini_rag/
 │   │   └── ingestion/         # `mini-rag-ingest`
 │   ├── outbound/              # adaptadores de salida
 │   │   ├── document/          # extractores, parsers, chunkers
+│   │   ├── cache/             # caché persistente de embeddings
 │   │   ├── index/             # NumPy, Qdrant, PostgreSQL y manifiesto
 │   │   └── providers/         # perfiles y clientes de modelos
 │   ├── presentation/          # utilidad compartida de presentación (Markdown)

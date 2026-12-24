@@ -7,7 +7,7 @@ sin tocar el caso de uso.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from typing import Protocol
 
 from mini_rag.domain.models import Block, Chunk, EmbeddingInput, IndexRecord, RetrievedChunk
@@ -50,6 +50,18 @@ class Embedder(Protocol):
 
     def embed_query(self, input: EmbeddingInput) -> list[float]:
         """Devuelve el vector de una consulta."""
+        ...
+
+
+class EmbeddingCache(Protocol):
+    """Guarda vectores ya calculados para no volver a pedirlos al proveedor."""
+
+    def get_many(self, keys: Sequence[str]) -> Mapping[str, Sequence[float]]:
+        """Devuelve solo los vectores presentes para estas claves."""
+        ...
+
+    def put_many(self, entries: Mapping[str, Sequence[float]]) -> None:
+        """Guarda o reemplaza los vectores de estas claves."""
         ...
 
 
