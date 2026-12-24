@@ -659,7 +659,11 @@ y configura al menos `MINI_RAG_API_KEY` y `MINI_RAG_HTTP_API_KEY`: la
 autenticación Bearer está activa por defecto (`MINI_RAG_HTTP_AUTH=required`);
 `MINI_RAG_HTTP_AUTH=off` es solo para desarrollo local. Elige también
 proveedor de chat/embeddings y vector store según las secciones anteriores.
-`.env` no se versiona ni se incluye en la imagen.
+`.env` no se versiona ni se incluye en la imagen. El `Dockerfile` cachea las
+dependencias de `uv` con un cache mount de BuildKit y las separa del código
+(`src/`), de modo que cambiar el código no reinstala dependencias. En
+producción conviene fijar las imágenes base por digest o versión concreta en
+lugar de usar etiquetas mutables como `qdrant/qdrant:latest`.
 
 Imagen:
 
