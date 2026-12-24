@@ -173,13 +173,85 @@ uv run mini-rag-http       # or: uv run python -m mini_rag.infrastructure.inboun
 ```
 
 Variables: `MINI_RAG_HTTP_HOST` (default `127.0.0.1`) and
-`MINI_RAG_HTTP_PORT` (default `8000`).
+`MINI_RAG_HTTP_PORT` (default `8000`). Except `/chat` (SSE), responses are UTF-8
+JSON. It has no authentication and serves the already ingested index (ingestion
+is the separate `mini-rag-ingest` process, not an endpoint).
 
-- `POST /ask` with `{"question": "..."}` → `{"answer": "...", "citations": [...]}`.
-- `POST /chat` with the same body → SSE: `event: citations`, `event: token`
-  (one text fragment per event), `event: done`; on mid-stream failure,
-  `event: error`.
-- `GET /health` → `{"status": "ok"}`.
+### `POST /ask`
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "How much water does honey contain?"}'
+```
+
+Response (`200`, `application/json`):
+
+```json
+{
+  "answer": "Hello. According to the document, honey contains 18 % water. Goodbye.",
+  "citations": [
+    {
+      "id": "46191f363bed71b9",
+      "source": "documento.md",
+      "section": "Composición",
+      "text": "La miel contiene un 18 % de agua.",
+      "page": null,
+      "media": [],
+      "score": 0.632906
+    }
+  ]
+}
+```
+
+- `page` is `null` except in PDF (page number); `media` is a list of
+  `{"kind", "mime_type", "digest", "name"}`.
+- `score` is cosine similarity rounded to 6 decimals.
+- Empty question (`""`): `422` (validation); whitespace only: `400` with
+  `{"detail": "la pregunta no puede estar vacía"}` (message in Spanish).
+
+### `POST /chat`
+
+Same body as `/ask`; responds with SSE (`text/event-stream`):
+
+```bash
+curl -N -s -X POST http://127.0.0.1:8000/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "How much water does honey contain?"}'
+```
+
+```text
+event: citations
+data: [{"id": "46191f363bed71b9", "source": "documento.md", "section": "Composición", "text": "La miel contiene un 18 % de agua.", "page": null, "media": [], "score": 0.632906}]
+
+event: token
+data: {"text": "Hello. "}
+
+event: token
+data: {"text": "According to the document, honey contains 18 % water. "}
+
+event: token
+data: {"text": "Goodbye."}
+
+event: done
+data: {}
+```
+
+- `citations` arrives before the tokens; each `event: token` is a fragment
+  (`{"text": "..."}`).
+- If the model fails with the stream already open: `event: error` with
+  `{"detail": "..."}` and no `event: done`.
+- Empty or whitespace-only question: same `422`/`400` as `/ask`.
+
+### `GET /health`
+
+```bash
+curl -s http://127.0.0.1:8000/health
+```
+
+```json
+{"status":"ok"}
+```
 
 Ingestion (`infrastructure/inbound/ingestion/`, `mini-rag-ingest` script), the
 query CLI (`infrastructure/inbound/cli/`, `mini-rag` script) and HTTP
@@ -239,8 +311,9 @@ the chunks, without calling the chat model.
 
 `retrieve` returns the same object without `answer` or `model`.
 
-The published wheel excludes `mini_rag.qa`: whoever installs the product does not
-get these commands.
+The published **wheel** (the installable `.whl` package published to install the
+product) excludes `mini_rag.qa`: whoever installs the product does not get these
+commands.
 
 ## Changing the documents
 
