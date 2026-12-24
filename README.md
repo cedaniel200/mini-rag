@@ -259,6 +259,7 @@ src/mini_rag/
 ├── infrastructure/   # proveedores de modelos, índices, lectura de archivos
 ├── cli/              # entrada de línea de comandos
 ├── http/             # endpoint HTTP opcional (FastAPI)
+├── presentation/     # utilidades compartidas (limpieza de Markdown)
 └── qa/               # comandos internos: traza y recuperación
 docs/                 # ejemplo visual de la CLI
 scripts/              # prepara la rama de práctica
@@ -280,6 +281,9 @@ traces/               # trazas de la superficie interna; no se versiona
 - **CLI y HTTP separados**: son adaptadores de entrada sobre los mismos casos
 de uso; `mini_rag.qa` es interno y común. Cada uno se puede quitar sin tocar el
 núcleo.
+- **Utilidades de presentación compartidas**: `presentation/markdown.py` concentra
+  la limpieza de Markdown (texto completo y flujo incremental), reutilizable por
+  cualquier adaptador de entrada.
 - **Proveedor por perfil, por capacidad y enchufable**: chat y embeddings se
   configuran por separado (proveedor, clave, URL y modelo). Cada proveedor vive
   con sus perfiles y adaptador en su módulo (`infrastructure/providers/nvidia.py`)

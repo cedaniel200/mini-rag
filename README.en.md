@@ -258,6 +258,7 @@ src/mini_rag/
 ├── infrastructure/   # model providers, vector stores, file reading
 ├── cli/              # command-line entry point
 ├── http/             # optional HTTP endpoint (FastAPI)
+├── presentation/     # shared utilities (Markdown cleanup)
 └── qa/               # internal commands: trace and retrieval
 docs/                 # terminal example for the README
 scripts/              # prepares the practice branch
@@ -279,6 +280,8 @@ traces/               # traces from the internal surface; not committed
 - **CLI and HTTP separated**: both are inbound adapters over the same use
 cases; `mini_rag.qa` is internal and shared. Either can be removed without
 touching the core.
+- **Shared presentation utilities**: `presentation/markdown.py` holds Markdown
+  cleanup (whole text and incremental stream), reusable by any inbound adapter.
 - **Pluggable provider per profile and capability**: chat and embeddings are
   configured separately (provider, key, URL and model). Each provider lives with
   its profiles and adapter in its module
