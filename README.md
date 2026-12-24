@@ -732,7 +732,8 @@ docker build -t mini-rag:local .
 El `Dockerfile` define además dos targets que no se despliegan:
 
 - `dev`: fuentes, tests, scripts y herramientas de desarrollo (`pytest`,
-  `ruff`, `import-linter`); sirve para desarrollo y certificación con tests.
+  `ruff`, `import-linter` y `git`); sirve para desarrollo y certificación con
+  tests.
 - `qa`: mismas dependencias de producción que `runtime` más la capa interna
   `mini_rag.qa` accesible desde `src/` (`PYTHONPATH=/app/src`); es un job
   puntual, sin puertos, y no sirve como API.
