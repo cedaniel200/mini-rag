@@ -48,8 +48,13 @@ jobs:
             echo "::error::no se generó ningún wheel en dist/"
             exit 1
           fi
-          if ! unzip -l "$wheel" | grep -q 'mini_rag/cli.py'; then
-            echo "::error::$(basename "$wheel") no incluye mini_rag/cli.py: el paquete no trae el producto"
+          if ! unzip -l "$wheel" | grep -q 'mini_rag/cli/app.py'; then
+            echo "::error::$(basename "$wheel") no incluye mini_rag/cli/app.py: el paquete no trae el producto"
+            unzip -l "$wheel"
+            exit 1
+          fi
+          if ! unzip -l "$wheel" | grep -q 'mini_rag/ingestion/app.py'; then
+            echo "::error::$(basename "$wheel") no incluye mini_rag/ingestion/app.py: el paquete no trae la ingesta"
             unzip -l "$wheel"
             exit 1
           fi

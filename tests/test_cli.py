@@ -1,24 +1,12 @@
 import pytest
 
-from mini_rag import cli
-from mini_rag.cli import sections_of, strip_markdown, strip_markdown_stream
+from mini_rag.cli import app as cli
+from mini_rag.cli.app import sections_of
 from mini_rag.domain.models import Answer, Citation
 
 
 def _citation(section: str) -> Citation:
     return Citation(chunk_id="x", source="doc.md", section=section, text="texto", score=0.5)
-
-
-def test_strips_bold_and_inline_code():
-    assert strip_markdown("**18 %** y `k6`") == "18 % y k6"
-
-
-def test_strips_heading_markers():
-    assert strip_markdown("### Respuesta") == "Respuesta"
-
-
-def test_keeps_plain_text():
-    assert strip_markdown("Hola. Hasta luego.") == "Hola. Hasta luego."
 
 
 def test_sections_drops_repeats_and_keeps_the_order():
@@ -101,20 +89,6 @@ def test_stream_reports_an_error_while_printing(monkeypatch, capsys):
     assert captured.err == "Error: fallo del modelo\n"
 
 
-def test_stream_filter_matches_strip_markdown_for_any_split():
-    text = "### Título\nHola **mundo** y `código`.\n## Otro\n**a * b** fin\n"
-    expected = strip_markdown(text)
-
-    assert "".join(strip_markdown_stream(list(text))) == expected
-    for cut in range(len(text) + 1):
-        chunks = [text[:cut], text[cut:]]
-        assert "".join(strip_markdown_stream(chunks)) == expected
-
-
-def test_stream_filter_handles_an_unclosed_bold_marker():
-    assert "".join(strip_markdown_stream(["**Hola"])) == "Hola"
-
-
 def test_stream_prints_clean_markdown(monkeypatch, capsys):
     class MarkdownAsk:
         def stream(self, question):
@@ -156,3 +130,10 @@ def test_stream_with_markdown_keeps_the_fragments(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert code == 0
     assert captured.out == "**Hola.**\n\nSecciones consultadas: Composición\n"
+
+
+def test_the_product_cli_has_no_ingest_command():
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["ingest"])
+
+    assert exit_info.value.code == 2

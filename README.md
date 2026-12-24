@@ -42,7 +42,7 @@ git clone https://github.com/cedaniel200/mini-rag.git
 cd mini-rag
 uv sync --all-extras
 cp .env.example .env      # completa MINI_RAG_API_KEY
-uv run python app.py ingest
+uv run mini-rag-ingest
 ```
 
 `.env` no se versiona: contiene la clave. `.env.example` sí, y documenta las
@@ -131,7 +131,7 @@ cambian.
 ## Uso
 
 ```bash
-uv run python app.py ask "¿Cuánta agua tiene la miel?"
+uv run mini-rag ask "¿Cuánta agua tiene la miel?"
 ```
 
 ```text
@@ -148,7 +148,7 @@ y pide ejecutar `ingest` antes de responder.
 Para ver la respuesta en fragmentos según se generan:
 
 ```bash
-uv run python app.py ask --stream "¿Cuánta agua tiene la miel?"
+uv run mini-rag ask --stream "¿Cuánta agua tiene la miel?"
 ```
 
 En modo `--stream` el texto se imprime según llega y se le quita el formato
@@ -182,13 +182,17 @@ Variables: `MINI_RAG_HTTP_HOST` (por defecto `127.0.0.1`) y
   `event: error`.
 - `GET /health` → `{"status": "ok"}`.
 
-La CLI (`cli.py`, `app.py`) y el HTTP (`http/`) son adaptadores de entrada
-separados: ambos llaman a los mismos casos de uso y `wiring.py`. Para quitar uno:
+La ingesta (`ingestion/`, script `mini-rag-ingest`), la CLI de consultas
+(`cli/`, script `mini-rag`) y el HTTP (`http/`, script `mini-rag-http`) son
+adaptadores de entrada separados: todos llaman a los mismos casos de uso y
+`wiring.py`. Para quitar uno:
 
 - **Quitar HTTP**: borra `src/mini_rag/http/`, el extra `http`, el script
   `mini-rag-http` y `tests/http/`.
-- **Quitar CLI**: borra `cli.py`, `app.py`, el script `mini-rag` y sus tests; el
-  endpoint sigue funcionando.
+- **Quitar CLI**: borra `src/mini_rag/cli/`, el script `mini-rag` y sus tests; el
+  endpoint sigue funcionando y `mini-rag-ingest` sigue indexando.
+- **Quitar ingesta**: borra `src/mini_rag/ingestion/`, el script `mini-rag-ingest`
+  y sus tests.
 
 `mini_rag.qa` es una superficie interna común (no depende de CLI ni HTTP); se
 puede conservar o borrar aparte según el fork.
@@ -245,7 +249,7 @@ estos comandos.
    separadas por coma o una carpeta con archivos `.md`, `.txt` y `.pdf` de
    primer nivel, en orden de nombre. Los documentos no pueden compartir nombre.
 2. Si cambias las rutas, ajusta `MINI_RAG_DOCUMENT` en `.env`.
-3. Ejecuta `uv run python app.py ingest`.
+3. Ejecuta `uv run mini-rag-ingest`.
 
 `ask` falla hasta que ejecutes la ingesta: el índice guardado corresponde a
 otros documentos o a otro modelo de embeddings.
@@ -257,11 +261,13 @@ src/mini_rag/
 ├── domain/           # modelos y puertos, sin dependencias
 ├── application/      # casos de uso: ingesta, recuperación y consulta
 ├── infrastructure/   # proveedores de modelos, índices, lectura de archivos
+├── ingestion/        # entrada de ingesta (indexa documentos)
+├── cli/              # entrada de línea de comandos (ask)
 ├── http/             # endpoint HTTP opcional (FastAPI)
+├── presentation/     # utilidades compartidas (limpieza de Markdown)
 └── qa/               # comandos internos: traza y recuperación
 docs/                 # ejemplo visual de la CLI
 scripts/              # prepara la rama de práctica
-app.py                # entrada para `python app.py`
 documento.md          # documento de ejemplo
 index/                # generado por `ingest`; no se versiona
 traces/               # trazas de la superficie interna; no se versiona
@@ -277,9 +283,12 @@ traces/               # trazas de la superficie interna; no se versiona
   `ingestion_pipeline`; cambiarlo obliga a reingestar. Añadir otro (p. ej.
   Milvus) es un módulo nuevo + una entrada en el registro; quitarlo es borrar
   módulo y entrada. Las pruebas de contrato se ejecutan contra todos.
-- **CLI y HTTP separados**: son adaptadores de entrada sobre los mismos casos
-de uso; `mini_rag.qa` es interno y común. Cada uno se puede quitar sin tocar el
-núcleo.
+- **CLI, HTTP e ingesta separados**: son adaptadores de entrada sobre los mismos
+  casos de uso; la ingesta es un proceso batch aparte (`mini-rag-ingest`) y
+  `mini_rag.qa` es interno y común. Cada uno se puede quitar sin tocar el núcleo.
+- **Utilidades de presentación compartidas**: `presentation/markdown.py` concentra
+  la limpieza de Markdown (texto completo y flujo incremental), reutilizable por
+  cualquier adaptador de entrada.
 - **Proveedor por perfil, por capacidad y enchufable**: chat y embeddings se
   configuran por separado (proveedor, clave, URL y modelo). Cada proveedor vive
   con sus perfiles y adaptador en su módulo (`infrastructure/providers/nvidia.py`)
