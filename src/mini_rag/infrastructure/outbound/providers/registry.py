@@ -15,14 +15,14 @@ from typing import TYPE_CHECKING
 from mini_rag.domain.ports import Embedder, LanguageModel
 
 if TYPE_CHECKING:
-    from mini_rag.infrastructure.providers.config import (
+    from mini_rag.infrastructure.outbound.providers.config import (
         ChatConfig,
         EmbeddingConfig,
         ProviderProfile,
     )
 
 _MODULES: dict[str, str] = {
-    "nvidia": "mini_rag.infrastructure.providers.nvidia",
+    "nvidia": "mini_rag.infrastructure.outbound.providers.nvidia",
 }
 
 

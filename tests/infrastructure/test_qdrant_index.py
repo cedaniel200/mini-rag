@@ -8,7 +8,7 @@ pytest.importorskip("qdrant_client")
 
 from qdrant_client import QdrantClient  # noqa: E402
 
-from mini_rag.infrastructure.index.qdrant_index import QdrantIndex  # noqa: E402
+from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndex  # noqa: E402
 
 
 def test_persists_in_local_mode(tmp_path: Path):

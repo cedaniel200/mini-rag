@@ -13,9 +13,9 @@ from types import ModuleType
 from mini_rag.domain.ports import ChunkIndex
 
 _MODULES: dict[str, str] = {
-    "numpy": "mini_rag.infrastructure.index.numpy_index",
-    "qdrant": "mini_rag.infrastructure.index.qdrant_index",
-    "postgres": "mini_rag.infrastructure.index.postgres_index",
+    "numpy": "mini_rag.infrastructure.outbound.index.numpy_index",
+    "qdrant": "mini_rag.infrastructure.outbound.index.qdrant_index",
+    "postgres": "mini_rag.infrastructure.outbound.index.postgres_index",
 }
 
 

@@ -15,7 +15,7 @@ import json
 from dotenv import load_dotenv
 
 from mini_rag.domain.errors import StaleIndexError
-from mini_rag.infrastructure.providers.config import ChatConfig
+from mini_rag.infrastructure.outbound.providers.config import ChatConfig
 from mini_rag.infrastructure.settings import Settings
 from mini_rag.infrastructure.wiring import build_ask, build_freshness_check
 from mini_rag.qa.console import fail, use_utf8

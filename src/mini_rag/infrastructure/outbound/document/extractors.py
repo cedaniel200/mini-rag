@@ -14,8 +14,8 @@ from pypdf.errors import PdfReadError
 
 from mini_rag.domain.models import Block
 from mini_rag.domain.ports import DocumentExtractor
-from mini_rag.infrastructure.document.markdown_parser import extract_markdown_blocks
-from mini_rag.infrastructure.document.text_parser import extract_text_blocks
+from mini_rag.infrastructure.outbound.document.markdown_parser import extract_markdown_blocks
+from mini_rag.infrastructure.outbound.document.text_parser import extract_text_blocks
 
 
 class _LocalFileExtractor:

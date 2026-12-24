@@ -1,4 +1,4 @@
-from mini_rag.infrastructure.document.markdown_parser import extract_markdown_blocks
+from mini_rag.infrastructure.outbound.document.markdown_parser import extract_markdown_blocks
 
 
 def test_splits_one_block_per_section():

@@ -10,9 +10,9 @@ from dotenv import load_dotenv
 
 from mini_rag.domain.errors import StaleIndexError
 from mini_rag.domain.models import Citation
+from mini_rag.infrastructure.presentation.markdown import strip_markdown, strip_markdown_stream
 from mini_rag.infrastructure.settings import Settings
 from mini_rag.infrastructure.wiring import build_ask, build_freshness_check
-from mini_rag.presentation.markdown import strip_markdown, strip_markdown_stream
 
 
 def main(argv: list[str] | None = None) -> int:

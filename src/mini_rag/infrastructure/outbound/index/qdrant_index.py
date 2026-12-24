@@ -17,7 +17,7 @@ except ImportError as error:
 
 from mini_rag.domain.models import Chunk, RetrievedChunk
 from mini_rag.domain.ports import ChunkIndex
-from mini_rag.infrastructure.index.codec import chunk_from_record, chunk_to_record
+from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
 
 DEFAULT_QDRANT_COLLECTION = "mini_rag"
 DEFAULT_QDRANT_PATH = "qdrant-data"

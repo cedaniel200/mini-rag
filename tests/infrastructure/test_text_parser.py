@@ -1,4 +1,4 @@
-from mini_rag.infrastructure.document.text_parser import extract_text_blocks
+from mini_rag.infrastructure.outbound.document.text_parser import extract_text_blocks
 
 
 def test_splits_one_block_per_paragraph():

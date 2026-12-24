@@ -1,8 +1,8 @@
 import pytest
 
-from mini_rag.cli import app as cli
-from mini_rag.cli.app import sections_of
 from mini_rag.domain.models import Answer, Citation
+from mini_rag.infrastructure.inbound.cli import app as cli
+from mini_rag.infrastructure.inbound.cli.app import sections_of
 
 
 def _citation(section: str) -> Citation:

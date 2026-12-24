@@ -20,7 +20,7 @@ import numpy as np
 
 from mini_rag.domain.models import Chunk, RetrievedChunk
 from mini_rag.domain.ports import ChunkIndex
-from mini_rag.infrastructure.index.codec import chunk_from_record, chunk_to_record
+from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
 
 _MATRIX_FILE = "matrix.npy"
 _CHUNKS_FILE = "chunks.json"

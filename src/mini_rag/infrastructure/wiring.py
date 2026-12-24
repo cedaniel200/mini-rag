@@ -11,14 +11,14 @@ from mini_rag.application.ingest_document import IngestDocument
 from mini_rag.application.retrieve_chunks import RetrieveChunks
 from mini_rag.domain.models import EmbeddingIdentity, IngestionStep
 from mini_rag.domain.ports import Chunker, DocumentExtractor
-from mini_rag.infrastructure.document.chunkers import build_chunker
-from mini_rag.infrastructure.document.config import ChunkerConfig, DocumentSourceConfig
-from mini_rag.infrastructure.document.extractors import file_extractor_for
-from mini_rag.infrastructure.index.config import ManifestConfig, VectorStoreConfig
-from mini_rag.infrastructure.index.factory import build_vector_store
-from mini_rag.infrastructure.index.manifest import JsonManifest
-from mini_rag.infrastructure.providers.config import ChatConfig, EmbeddingConfig
-from mini_rag.infrastructure.providers.registry import build_chat, build_embedder
+from mini_rag.infrastructure.outbound.document.chunkers import build_chunker
+from mini_rag.infrastructure.outbound.document.config import ChunkerConfig, DocumentSourceConfig
+from mini_rag.infrastructure.outbound.document.extractors import file_extractor_for
+from mini_rag.infrastructure.outbound.index.config import ManifestConfig, VectorStoreConfig
+from mini_rag.infrastructure.outbound.index.factory import build_vector_store
+from mini_rag.infrastructure.outbound.index.manifest import JsonManifest
+from mini_rag.infrastructure.outbound.providers.config import ChatConfig, EmbeddingConfig
+from mini_rag.infrastructure.outbound.providers.registry import build_chat, build_embedder
 from mini_rag.infrastructure.settings import Settings
 
 

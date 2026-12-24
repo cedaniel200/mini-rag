@@ -1,12 +1,12 @@
 import pytest
 
 from mini_rag.domain.models import Block, ContentPart, MediaRef
-from mini_rag.infrastructure.document.chunkers import (
+from mini_rag.infrastructure.outbound.document.chunkers import (
     BlocksChunker,
     SizeLimitedChunker,
     build_chunker,
 )
-from mini_rag.infrastructure.document.config import ChunkerConfig
+from mini_rag.infrastructure.outbound.document.config import ChunkerConfig
 
 
 def test_blocks_chunker_returns_one_chunk_per_block():

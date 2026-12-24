@@ -1,4 +1,4 @@
-from mini_rag.presentation.markdown import strip_markdown, strip_markdown_stream
+from mini_rag.infrastructure.presentation.markdown import strip_markdown, strip_markdown_stream
 
 
 def test_strips_bold_and_inline_code():

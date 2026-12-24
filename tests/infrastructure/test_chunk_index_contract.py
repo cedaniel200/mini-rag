@@ -3,7 +3,7 @@ import os
 import pytest
 
 from mini_rag.domain.models import Chunk, ContentPart, MediaRef
-from mini_rag.infrastructure.index.numpy_index import NumpyIndex
+from mini_rag.infrastructure.outbound.index.numpy_index import NumpyIndex
 
 
 @pytest.fixture(params=["numpy", "qdrant", "postgres"])
@@ -15,7 +15,7 @@ def index(request, tmp_path):
         pytest.importorskip("qdrant_client")
         from qdrant_client import QdrantClient
 
-        from mini_rag.infrastructure.index.qdrant_index import QdrantIndex
+        from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndex
 
         qdrant = QdrantIndex(QdrantClient(":memory:"), collection="contract")
         yield qdrant
@@ -28,7 +28,7 @@ def index(request, tmp_path):
     pytest.importorskip("pgvector")
     from pgvector.psycopg import register_vector
 
-    from mini_rag.infrastructure.index.postgres_index import PostgresIndex
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresIndex
 
     table = "mini_rag_contract"
     connection = psycopg.connect(url, autocommit=True)

@@ -1,5 +1,5 @@
 from mini_rag.domain.models import Chunk, ContentPart, MediaRef
-from mini_rag.infrastructure.index.codec import chunk_from_record, chunk_to_record
+from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
 
 
 def test_round_trips_a_text_chunk_with_page():

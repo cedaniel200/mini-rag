@@ -1,4 +1,4 @@
-from mini_rag.ingestion import app as ingest_app
+from mini_rag.infrastructure.inbound.ingestion import app as ingest_app
 
 
 def _patch(monkeypatch, result) -> None:

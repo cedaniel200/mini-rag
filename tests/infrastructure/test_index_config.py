@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from mini_rag.infrastructure.index.config import ManifestConfig, VectorStoreConfig
-from mini_rag.infrastructure.index.factory import build_vector_store
-from mini_rag.infrastructure.index.numpy_index import NumpyIndex, NumpyIndexConfig
-from mini_rag.infrastructure.index.registry import store_names
+from mini_rag.infrastructure.outbound.index.config import ManifestConfig, VectorStoreConfig
+from mini_rag.infrastructure.outbound.index.factory import build_vector_store
+from mini_rag.infrastructure.outbound.index.numpy_index import NumpyIndex, NumpyIndexConfig
+from mini_rag.infrastructure.outbound.index.registry import store_names
 
 
 @pytest.fixture(autouse=True)
@@ -65,7 +65,7 @@ def test_reads_qdrant_from_the_environment(monkeypatch, tmp_path: Path):
 
 def test_qdrant_url_disables_local_path(monkeypatch):
     pytest.importorskip("qdrant_client")
-    from mini_rag.infrastructure.index.qdrant_index import QdrantIndexConfig
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
 
     monkeypatch.setenv("MINI_RAG_QDRANT_URL", "http://localhost:6333")
     monkeypatch.setenv("MINI_RAG_QDRANT_API_KEY", "clave")
@@ -79,7 +79,7 @@ def test_qdrant_url_disables_local_path(monkeypatch):
 
 def test_qdrant_rejects_url_and_path_together(tmp_path: Path):
     pytest.importorskip("qdrant_client")
-    from mini_rag.infrastructure.index.qdrant_index import QdrantIndexConfig
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
 
     with pytest.raises(ValueError):
         QdrantIndexConfig(path=tmp_path, url="http://localhost:6333")
@@ -93,7 +93,7 @@ def test_builds_numpy(monkeypatch, tmp_path: Path):
 
 def test_builds_qdrant(monkeypatch, tmp_path: Path):
     pytest.importorskip("qdrant_client")
-    from mini_rag.infrastructure.index.qdrant_index import QdrantIndex
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndex
 
     monkeypatch.setenv("MINI_RAG_QDRANT_PATH", str(tmp_path / "qdrant"))
 
@@ -110,7 +110,7 @@ def test_rejects_an_unknown_store():
 
 def test_postgres_defaults(monkeypatch):
     pytest.importorskip("psycopg")
-    from mini_rag.infrastructure.index.postgres_index import PostgresVectorStoreConfig
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
 
     monkeypatch.delenv("MINI_RAG_POSTGRES_URL", raising=False)
     monkeypatch.delenv("MINI_RAG_POSTGRES_TABLE", raising=False)
@@ -123,7 +123,7 @@ def test_postgres_defaults(monkeypatch):
 
 def test_reads_postgres_from_the_environment(monkeypatch):
     pytest.importorskip("psycopg")
-    from mini_rag.infrastructure.index.postgres_index import PostgresVectorStoreConfig
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
 
     monkeypatch.setenv("MINI_RAG_VECTOR_STORE", "postgres")
     monkeypatch.setenv("MINI_RAG_POSTGRES_URL", "postgresql://user:secret@localhost:5432/db")
@@ -141,7 +141,7 @@ def test_reads_postgres_from_the_environment(monkeypatch):
 
 def test_postgres_rejects_an_invalid_table_name():
     pytest.importorskip("psycopg")
-    from mini_rag.infrastructure.index.postgres_index import PostgresVectorStoreConfig
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
 
     with pytest.raises(ValueError):
         PostgresVectorStoreConfig(table="mini; drop table")

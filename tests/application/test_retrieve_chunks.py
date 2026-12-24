@@ -2,7 +2,7 @@ import pytest
 
 from mini_rag.application.retrieve_chunks import RetrieveChunks
 from mini_rag.domain.models import Chunk
-from mini_rag.infrastructure.index.numpy_index import NumpyIndex
+from mini_rag.infrastructure.outbound.index.numpy_index import NumpyIndex
 
 
 class FakeEmbedder:

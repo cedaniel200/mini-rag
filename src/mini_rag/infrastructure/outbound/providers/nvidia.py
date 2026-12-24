@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from mini_rag.domain.ports import Embedder, LanguageModel
-from mini_rag.infrastructure.providers.config import (
+from mini_rag.infrastructure.outbound.providers.config import (
     ChatConfig,
     EmbeddingConfig,
     ProviderProfile,
 )
-from mini_rag.infrastructure.providers.openai_compatible import (
+from mini_rag.infrastructure.outbound.providers.openai_compatible import (
     OpenAIChatClient,
     OpenAIEmbeddingClient,
 )
