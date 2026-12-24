@@ -150,8 +150,9 @@ To see the answer in fragments as it is generated:
 uv run python app.py ask --stream "How much water does honey contain?"
 ```
 
-In `--stream` mode the text is printed as is (Markdown is not stripped) and the
-consulted sections are shown at the end.
+In `--stream` mode the text is printed as it arrives and Markdown is stripped
+incrementally (same rules as the normal mode); the consulted sections are shown
+at the end.
 
 ## HTTP endpoint
 

@@ -151,8 +151,9 @@ Para ver la respuesta en fragmentos según se generan:
 uv run python app.py ask --stream "¿Cuánta agua tiene la miel?"
 ```
 
-En modo `--stream` el texto se imprime tal cual (sin quitar Markdown) y las
-secciones consultadas se muestran al final.
+En modo `--stream` el texto se imprime según llega y se le quita el formato
+Markdown de forma incremental (mismas reglas que el modo normal); las secciones
+consultadas se muestran al final.
 
 ## Endpoint HTTP
 

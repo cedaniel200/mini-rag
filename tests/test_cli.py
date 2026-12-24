@@ -1,7 +1,7 @@
 import pytest
 
 from mini_rag import cli
-from mini_rag.cli import sections_of, strip_markdown
+from mini_rag.cli import sections_of, strip_markdown, strip_markdown_stream
 from mini_rag.domain.models import Citation
 
 
@@ -99,3 +99,32 @@ def test_stream_reports_an_error_while_printing(monkeypatch, capsys):
     assert code == 1
     assert captured.out == "Hola"
     assert captured.err == "Error: fallo del modelo\n"
+
+
+def test_stream_filter_matches_strip_markdown_for_any_split():
+    text = "### Título\nHola **mundo** y `código`.\n## Otro\n**a * b** fin\n"
+    expected = strip_markdown(text)
+
+    assert "".join(strip_markdown_stream(list(text))) == expected
+    for cut in range(len(text) + 1):
+        chunks = [text[:cut], text[cut:]]
+        assert "".join(strip_markdown_stream(chunks)) == expected
+
+
+def test_stream_filter_handles_an_unclosed_bold_marker():
+    assert "".join(strip_markdown_stream(["**Hola"])) == "Hola"
+
+
+def test_stream_prints_clean_markdown(monkeypatch, capsys):
+    class MarkdownAsk:
+        def stream(self, question):
+            citation = _citation("Composición")
+            return (citation,), iter(["**Ho", "la.**\n", "### Tít", "ulo\n`k", "6`"])
+
+    _patch_streaming(monkeypatch, MarkdownAsk())
+
+    code = cli.main(["ask", "--stream", "pregunta"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "Hola.\nTítulo\nk6\n\nSecciones consultadas: Composición\n"
