@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("ingest", help="indexa el documento")
     ask = commands.add_parser("ask", help="responde una pregunta")
     ask.add_argument("--stream", action="store_true", help="muestra la respuesta según llega")
+    ask.add_argument("--markdown", action="store_true", help="conserva el formato Markdown")
     ask.add_argument("question", nargs="+", help="la pregunta")
 
     args = parser.parse_args(argv)
@@ -48,7 +49,8 @@ def main(argv: list[str] | None = None) -> int:
         question = " ".join(args.question)
         if args.stream:
             citations, tokens = ask.stream(question)
-            for token in strip_markdown_stream(tokens):
+            shown = tokens if args.markdown else strip_markdown_stream(tokens)
+            for token in shown:
                 print(token, end="", flush=True)
             print()
             _print_sections(citations)
@@ -61,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
-    print(strip_markdown(answer.text))
+    print(answer.text if args.markdown else strip_markdown(answer.text))
     _print_sections(answer.citations)
     return 0
 

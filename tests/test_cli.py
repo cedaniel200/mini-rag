@@ -2,7 +2,7 @@ import pytest
 
 from mini_rag import cli
 from mini_rag.cli import sections_of, strip_markdown, strip_markdown_stream
-from mini_rag.domain.models import Citation
+from mini_rag.domain.models import Answer, Citation
 
 
 def _citation(section: str) -> Citation:
@@ -128,3 +128,31 @@ def test_stream_prints_clean_markdown(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert code == 0
     assert captured.out == "Hola.\nTítulo\nk6\n\nSecciones consultadas: Composición\n"
+
+
+def test_ask_with_markdown_keeps_the_format(monkeypatch, capsys):
+    class MarkdownAsk:
+        def __call__(self, question):
+            return Answer(text="### Título\n**Hola.**", citations=(_citation("Composición"),))
+
+    _patch_streaming(monkeypatch, MarkdownAsk())
+
+    code = cli.main(["ask", "--markdown", "pregunta"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "### Título\n**Hola.**\n\nSecciones consultadas: Composición\n"
+
+
+def test_stream_with_markdown_keeps_the_fragments(monkeypatch, capsys):
+    class MarkdownStreamAsk:
+        def stream(self, question):
+            return (_citation("Composición"),), iter(["**Ho", "la.**"])
+
+    _patch_streaming(monkeypatch, MarkdownStreamAsk())
+
+    code = cli.main(["ask", "--stream", "--markdown", "pregunta"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "**Hola.**\n\nSecciones consultadas: Composición\n"

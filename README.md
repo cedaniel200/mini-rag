@@ -155,6 +155,15 @@ En modo `--stream` el texto se imprime según llega y se le quita el formato
 Markdown de forma incremental (mismas reglas que el modo normal); las secciones
 consultadas se muestran al final.
 
+Por defecto el CLI quita el formato Markdown para que se lea en cualquier
+terminal. Si tu visor lo renderiza (o quieres el Markdown crudo):
+
+```bash
+uv run mini-rag ask --markdown "¿Cuánta agua tiene la miel?"
+```
+
+`--markdown` también aplica con `--stream` (los fragmentos salen tal cual).
+
 ## Endpoint HTTP
 
 El endpoint HTTP es opcional y está separado de la CLI:

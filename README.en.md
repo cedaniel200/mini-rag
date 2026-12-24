@@ -154,6 +154,15 @@ In `--stream` mode the text is printed as it arrives and Markdown is stripped
 incrementally (same rules as the normal mode); the consulted sections are shown
 at the end.
 
+By default the CLI strips Markdown so the output reads in any terminal. If your
+viewer renders it (or you want raw Markdown):
+
+```bash
+uv run mini-rag ask --markdown "How much water does honey contain?"
+```
+
+`--markdown` also applies with `--stream` (the fragments are printed as is).
+
 ## HTTP endpoint
 
 The HTTP endpoint is optional and separate from the CLI:
