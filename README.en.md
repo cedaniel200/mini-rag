@@ -153,18 +153,29 @@ MINI_RAG_QDRANT_PATH=qdrant-data
 # MINI_RAG_QDRANT_URL=http://localhost:6333
 # MINI_RAG_QDRANT_API_KEY=
 MINI_RAG_QDRANT_COLLECTION=mini_rag
+# MINI_RAG_QDRANT_BATCH_SIZE=256
+# MINI_RAG_QDRANT_MAX_RETRIES=3
+# MINI_RAG_QDRANT_TIMEOUT=5
+# MINI_RAG_QDRANT_HNSW_M=16
+# MINI_RAG_QDRANT_HNSW_EF_CONSTRUCT=100
 ```
 
 The logical collection name is an **alias** pointing to a versioned physical
-collection (`<collection>__<id>`). Each `replace` creates and indexes a new
-collection, atomically switches the alias with `update_collection_aliases`, and
-then removes old collections; an empty `replace` deletes the alias and all
-associated collections and searches return `[]`. Searches call `query_points`
-directly on the alias, without `collection_exists` or `get_collection`. If a
-real collection with the logical name exists (installations predating aliases),
-it is migrated on the next `replace` by removing it just before creating the
-alias. In local mode, index operations are serialized by a single-process lock
-so the client can be shared between threads.
+collection (`<collection>__<id>`). Each `replace` creates the new collection
+with the configured HNSW index (`MINI_RAG_QDRANT_HNSW_M`, default `16`, and
+`MINI_RAG_QDRANT_HNSW_EF_CONSTRUCT`, default `100`), uploads points in batches
+of `MINI_RAG_QDRANT_BATCH_SIZE` (default `256`) with up to
+`MINI_RAG_QDRANT_MAX_RETRIES` retries (default `3`) on transient errors and
+waits for server confirmation, atomically switches the alias with
+`update_collection_aliases`, and then removes old collections. The connection
+uses `MINI_RAG_QDRANT_TIMEOUT` seconds (default `5`) in both server and local
+mode. An empty `replace` deletes the alias and all associated collections and
+searches return `[]`. Searches call `query_points` directly on the alias,
+without `collection_exists` or `get_collection`. If a real collection with the
+logical name exists (installations predating aliases), it is migrated on the
+next `replace` by removing it just before creating the alias. In local mode,
+index operations are serialized by a single-process lock so the client can be
+shared between threads.
 
 ### Similarity metric
 
@@ -649,8 +660,10 @@ client with a simulated HTTP session. **Evaluating the quality of the model
 answers is still pending**: today the app is tested for working, not for
 answering well.
 
-For the PostgreSQL integration tests, export `MINI_RAG_TEST_POSTGRES_URL` (in CI
-it is set with the `pgvector` service).
+For the PostgreSQL integration tests, export `MINI_RAG_TEST_POSTGRES_URL`, and
+for the Qdrant tests against a real server, `MINI_RAG_TEST_QDRANT_URL` (in CI
+they are set with the `pgvector` and `Qdrant` services; the Qdrant tests are
+skipped when the variable is not defined).
 
 ## Practice
 

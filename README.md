@@ -153,19 +153,30 @@ MINI_RAG_QDRANT_PATH=qdrant-data
 # MINI_RAG_QDRANT_URL=http://localhost:6333
 # MINI_RAG_QDRANT_API_KEY=
 MINI_RAG_QDRANT_COLLECTION=mini_rag
+# MINI_RAG_QDRANT_BATCH_SIZE=256
+# MINI_RAG_QDRANT_MAX_RETRIES=3
+# MINI_RAG_QDRANT_TIMEOUT=5
+# MINI_RAG_QDRANT_HNSW_M=16
+# MINI_RAG_QDRANT_HNSW_EF_CONSTRUCT=100
 ```
 
 El nombre lógico de la colección es un **alias** que apunta a una colección
-física versionada (`<colección>__<id>`). Cada `replace` crea e indexa una
-colección nueva, cambia el alias de forma atómica con
-`update_collection_aliases` y después elimina las colecciones antiguas; si el
-`replace` está vacío, borra el alias y todas las colecciones asociadas y las
-búsquedas devuelven `[]`. Las búsquedas llaman directamente a `query_points`
-sobre el alias, sin `collection_exists` ni `get_collection`. Si existe una
-colección real con el nombre lógico (instalaciones anteriores a los alias), se
-migra en el siguiente `replace` eliminándola justo antes de crear el alias. En
-modo local, las operaciones del índice se serializan con un lock de proceso
-único para poder compartir el cliente entre hilos.
+física versionada (`<colección>__<id>`). Cada `replace` crea la colección nueva
+con el índice HNSW configurado (`MINI_RAG_QDRANT_HNSW_M`, por defecto `16`, y
+`MINI_RAG_QDRANT_HNSW_EF_CONSTRUCT`, por defecto `100`), sube los puntos por
+lotes de `MINI_RAG_QDRANT_BATCH_SIZE` (por defecto `256`) con hasta
+`MINI_RAG_QDRANT_MAX_RETRIES` reintentos (por defecto `3`) ante errores
+transitorios y espera la confirmación del servidor, cambia el alias de forma
+atómica con `update_collection_aliases` y después elimina las colecciones
+antiguas. La conexión usa `MINI_RAG_QDRANT_TIMEOUT` segundos (por defecto `5`)
+tanto en modo servidor como local. Si el `replace` está vacío, borra el alias y
+todas las colecciones asociadas y las búsquedas devuelven `[]`. Las búsquedas
+llaman directamente a `query_points` sobre el alias, sin `collection_exists` ni
+`get_collection`. Si existe una colección real con el nombre lógico
+(instalaciones anteriores a los alias), se migra en el siguiente `replace`
+eliminándola justo antes de crear el alias. En modo local, las operaciones del
+índice se serializan con un lock de proceso único para poder compartir el
+cliente entre hilos.
 
 ### Métrica de similitud
 
@@ -654,7 +665,9 @@ respuestas del modelo queda pendiente**: hoy se prueba que la app funciona, no
 que responda bien.
 
 Para las pruebas de integración de PostgreSQL, exporta
-`MINI_RAG_TEST_POSTGRES_URL` (en CI se define con el servicio `pgvector`).
+`MINI_RAG_TEST_POSTGRES_URL`, y para las de Qdrant contra un servidor real,
+`MINI_RAG_TEST_QDRANT_URL` (en CI se definen con los servicios `pgvector` y
+`Qdrant`; los tests de Qdrant se omiten si la variable no está definida).
 
 ## Práctica
 
