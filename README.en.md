@@ -144,6 +144,35 @@ Sections consulted: Composición
 If there is no index or the document changed since the last ingestion, `ask`
 detects it and asks for `ingest` before answering.
 
+## HTTP endpoint
+
+The HTTP endpoint is optional and separate from the CLI:
+
+```bash
+uv sync --extra http       # already included by `uv sync --all-extras`
+uv run mini-rag-http       # or: uv run python -m mini_rag.http
+```
+
+Variables: `MINI_RAG_HTTP_HOST` (default `127.0.0.1`) and
+`MINI_RAG_HTTP_PORT` (default `8000`).
+
+- `POST /ask` with `{"question": "..."}` → `{"answer": "...", "citations": [...]}`.
+- `POST /chat` with the same body → SSE: `event: citations`, `event: token`
+  (one text fragment per event), `event: done`; on mid-stream failure,
+  `event: error`.
+- `GET /health` → `{"status": "ok"}`.
+
+The CLI (`cli.py`, `app.py`) and HTTP (`http/`) are separate inbound adapters:
+both call the same use cases and `wiring.py`. To remove one:
+
+- **Remove HTTP**: delete `src/mini_rag/http/`, the `http` extra, the
+  `mini-rag-http` script and `tests/http/`.
+- **Remove CLI**: delete `cli.py`, `app.py`, the `mini-rag` script and their
+  tests; the endpoint keeps working.
+
+`mini_rag.qa` is a shared internal surface (it depends on neither CLI nor HTTP);
+it can be kept or removed separately in a fork.
+
 ## Automation (internal)
 
 For the evaluation pipeline —the eval that runs in CI— and for inspecting the
@@ -209,6 +238,7 @@ src/mini_rag/
 ├── domain/           # models and ports, no dependencies
 ├── application/      # use cases: ingestion, retrieval and query
 ├── infrastructure/   # model providers, vector stores, file reading
+├── http/             # optional HTTP endpoint (FastAPI)
 └── qa/               # internal commands: trace and retrieval
 docs/                 # terminal example for the README
 scripts/              # prepares the practice branch
@@ -228,6 +258,9 @@ traces/               # traces from the internal surface; not committed
   `ingestion_pipeline`; switching it requires re-ingesting. Adding another one
   (e.g. Milvus) is a new module + a registry entry; removing one is deleting the
   module and the entry. Contract tests run against all of them.
+- **CLI and HTTP separated**: both are inbound adapters over the same use
+cases; `mini_rag.qa` is internal and shared. Either can be removed without
+touching the core.
 - **Pluggable provider per profile and capability**: chat and embeddings are
   configured separately (provider, key, URL and model). Each provider lives with
   its profiles and adapter in its module
@@ -329,6 +362,8 @@ repository, so it just removes `evals/` and renames the workflow, without a bran
 - Model identifiers expire: a 410 with "end of life" means choosing another
   one from the account catalog.
 - The prompt is in Spanish and assumes Spanish documents.
+- The HTTP endpoint has no authentication: expose it only locally or behind a
+  proxy.
 
 ## License
 
