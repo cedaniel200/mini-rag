@@ -366,7 +366,10 @@ Las dependencias apuntan hacia dentro:
 - **`infrastructure/wiring.py`**: única raíz de composición que conecta entrada y salida.
 - **`qa/`**: superficie interna de inspección, fuera del wheel.
 
-`tests/architecture/test_layers.py` comprueba estas reglas (incluido que `inbound` y `outbound` no se importen entre sí).
+Los contratos de capas viven en `[tool.importlinter]` (`pyproject.toml`) y
+`tests/architecture/test_layers.py` los ejecuta dentro de `pytest` (también se
+puede correr `uv run lint-imports`). `inbound` y `outbound` no se importan
+directamente; `wiring.py` es el único puente.
 
 ## Decisiones
 
@@ -438,8 +441,9 @@ Las dependencias apuntan hacia dentro:
 ## Pruebas
 
 ```bash
-uv run pytest
+uv run pytest          # incluye los contratos de arquitectura (Import Linter)
 uv run ruff check .
+uv run lint-imports    # reporte directo de los contratos de arquitectura
 ```
 
 Las pruebas cubren el dominio, la recuperación, la ingesta, el caso de uso y el
