@@ -50,9 +50,10 @@ available variables.
 
 ## Providers
 
-The client talks to OpenAI-compatible APIs (chat and embeddings). Chat and
-embeddings are configured separately, so they may use different providers,
-keys, URLs and models.
+Chat supports OpenAI-compatible APIs (NVIDIA) and native providers such as
+Anthropic; embeddings use OpenAI-compatible APIs (NVIDIA). Chat and embeddings
+are configured separately, so they may use different providers, keys, URLs and
+models.
 
 To get started you only need `MINI_RAG_API_KEY`: the default profile is `nvidia`
 (base URL and models come from it). If either side uses another provider or
@@ -66,9 +67,21 @@ key, override it:
 
 The profile only provides the defaults: these variables override them.
 
-Each provider lives in its own module under `infrastructure/outbound/providers/` (today
-`nvidia.py`) with its profiles (`CHAT_PROFILE` and/or `EMBEDDING_PROFILE`) and
-its `build_chat` / `build_embedder` builders; `registry.py` imports them lazily.
+Example of chat with Anthropic and embeddings with NVIDIA (Anthropic does not
+offer embeddings):
+
+```bash
+MINI_RAG_CHAT_PROVIDER=anthropic
+MINI_RAG_CHAT_API_KEY=...
+MINI_RAG_CHAT_MODEL=claude-sonnet-5-5
+MINI_RAG_EMBEDDING_PROVIDER=nvidia
+MINI_RAG_EMBEDDING_API_KEY=...
+```
+
+Each provider lives in its own module under `infrastructure/outbound/providers/`
+(`nvidia.py` OpenAI-compatible; `anthropic.py`, native chat) with its profiles
+(`CHAT_PROFILE` and/or `EMBEDDING_PROFILE`) and its `build_chat` /
+`build_embedder` builders; `registry.py` imports them lazily.
 Adding a provider is creating its module and adding its registry entry; removing
 it is deleting both. A provider may offer a single capability (chat or
 embeddings); OpenAI-compatible ones reuse `openai_compatible.py`, and one with

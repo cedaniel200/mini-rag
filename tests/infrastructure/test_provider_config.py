@@ -2,6 +2,7 @@ import pytest
 
 from mini_rag.infrastructure.outbound.providers.config import ChatConfig, EmbeddingConfig
 from mini_rag.infrastructure.outbound.providers.registry import (
+    build_chat,
     get_chat_profile,
     get_embedding_profile,
     provider_names,
@@ -138,4 +139,30 @@ def test_profiles_are_looked_up_case_insensitive():
 
 
 def test_registry_lists_the_providers():
-    assert provider_names() == ("nvidia",)
+    assert provider_names() == ("anthropic", "nvidia")
+
+
+def test_anthropic_chat_profile():
+    profile = get_chat_profile("anthropic")
+
+    assert profile.base_url == "https://api.anthropic.com/v1"
+    assert profile.default_model == "claude-sonnet-5-5"
+    assert profile.extra["anthropic_version"] == "2026-10-21"
+
+
+def test_anthropic_does_not_offer_embeddings(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_PROVIDER", "anthropic")
+
+    with pytest.raises(ValueError, match="embeddings"):
+        EmbeddingConfig.from_env()
+
+
+def test_build_chat_uses_the_native_anthropic_client(monkeypatch):
+    from mini_rag.infrastructure.outbound.providers.anthropic import AnthropicChatClient
+
+    monkeypatch.setenv("MINI_RAG_CHAT_PROVIDER", "anthropic")
+    monkeypatch.setenv("MINI_RAG_CHAT_API_KEY", "clave")
+
+    client = build_chat(ChatConfig.from_env())
+
+    assert isinstance(client, AnthropicChatClient)
