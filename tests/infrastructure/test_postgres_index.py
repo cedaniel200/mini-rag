@@ -10,9 +10,11 @@ if not URL:
 
 pytest.importorskip("psycopg")
 pytest.importorskip("pgvector")
+pytest.importorskip("psycopg_pool")
 
 import psycopg  # noqa: E402
 from pgvector.psycopg import register_vector  # noqa: E402
+from psycopg_pool import ConnectionPool  # noqa: E402
 
 from mini_rag.infrastructure.outbound.index.config import VectorStoreConfig  # noqa: E402
 from mini_rag.infrastructure.outbound.index.factory import build_vector_store  # noqa: E402
@@ -22,18 +24,31 @@ from mini_rag.infrastructure.outbound.index.postgres_index import PostgresIndex 
 def _connect():
     connection = psycopg.connect(URL, autocommit=True)
     connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
-    register_vector(connection)
     return connection
+
+
+def _pool():
+    setup = _connect()
+    setup.close()
+    pool = ConnectionPool(
+        URL,
+        min_size=1,
+        max_size=3,
+        kwargs={"autocommit": True},
+        configure=register_vector,
+    )
+    pool.wait()
+    return pool
 
 
 def test_persists_across_connections():
     table = "mini_rag_persist"
     chunk = Chunk.from_text(source="doc.md", section="Uno", text="Texto.")
-    first = PostgresIndex(_connect(), table=table)
+    first = PostgresIndex(_pool(), table=table)
     first.replace([chunk], [[1.0, 0.0]])
     first.close()
 
-    second = PostgresIndex(_connect(), table=table)
+    second = PostgresIndex(_pool(), table=table)
     results = second.search([1.0, 0.0], limit=1)
     second.close()
     cleanup = _connect()

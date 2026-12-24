@@ -149,10 +149,15 @@ uv sync --extra postgres
 MINI_RAG_VECTOR_STORE=postgres
 MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
 # MINI_RAG_POSTGRES_TABLE=mini_rag_chunks
+# MINI_RAG_POSTGRES_POOL_MIN_SIZE=1
+# MINI_RAG_POSTGRES_POOL_MAX_SIZE=10
 ```
 
 It needs the `vector` extension in the database: the adapter runs
-`CREATE EXTENSION IF NOT EXISTS vector` and recreates the table on `replace`.
+`CREATE EXTENSION IF NOT EXISTS vector` and recreates the table on `replace`. It
+uses a connection pool (`psycopg_pool`) with
+`MINI_RAG_POSTGRES_POOL_MIN_SIZE` (default `1`) and
+`MINI_RAG_POSTGRES_POOL_MAX_SIZE` (default `10`).
 
 All three implement the `ChunkIndex` port (`replace` and `search`) and each lives
 in its own module (`numpy_index.py`, `qdrant_index.py`, `postgres_index.py`) with
@@ -178,8 +183,9 @@ uv run mini-rag-ingest
 
 The CLI and the HTTP endpoint only query the stored index: they do not ingest.
 Re-run ingestion when the documents, the embedding model or configuration, or the
-chunker change. The CLI detects a stale index and asks for re-ingestion; the
-HTTP endpoint serves the existing index.
+chunker change. The CLI detects a stale index and asks for re-ingestion; the HTTP
+endpoint checks freshness on every request and responds `409` if the index does
+not match, telling the user to run `mini-rag-ingest`.
 
 ### Changing the documents
 
@@ -248,6 +254,12 @@ Variables: `MINI_RAG_HTTP_HOST` (default `127.0.0.1`) and
 JSON. It has no authentication and serves the already ingested index (ingestion
 is the separate `mini-rag-ingest` process, not an endpoint).
 
+The service is built once on startup (index, embedder, model and PostgreSQL
+pool) and closed on shutdown. It checks index freshness on every request and
+responds `409` if it does not match the current documents, model or pipeline,
+telling the user to run `mini-rag-ingest`; re-ingesting does not require
+restarting the server. Invalid configuration prevents startup.
+
 #### `POST /ask`
 
 ```bash
@@ -280,6 +292,8 @@ Response (`200`, `application/json`):
 - `score` is cosine similarity rounded to 6 decimals.
 - Empty question (`""`): `422` (validation); whitespace only: `400` with
   `{"detail": "la pregunta no puede estar vacía"}` (message in Spanish).
+- Stale index: `409` with
+  `{"detail": "<reason>. Ejecuta `mini-rag-ingest`."}`.
 
 #### `POST /chat`
 
@@ -313,6 +327,8 @@ data: {}
 - If the model fails with the stream already open: `event: error` with
   `{"detail": "..."}` and no `event: done`.
 - Empty or whitespace-only question: same `422`/`400` as `/ask`.
+- Stale index: same `409` JSON as `/ask` before opening the SSE stream (not an
+  SSE event).
 
 #### `GET /health`
 

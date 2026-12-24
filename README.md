@@ -149,10 +149,14 @@ uv sync --extra postgres
 MINI_RAG_VECTOR_STORE=postgres
 MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
 # MINI_RAG_POSTGRES_TABLE=mini_rag_chunks
+# MINI_RAG_POSTGRES_POOL_MIN_SIZE=1
+# MINI_RAG_POSTGRES_POOL_MAX_SIZE=10
 ```
 
 Necesita la extensión `vector` en la base de datos: el adaptador ejecuta
-`CREATE EXTENSION IF NOT EXISTS vector` y recrea la tabla en `replace`.
+`CREATE EXTENSION IF NOT EXISTS vector` y recrea la tabla en `replace`. Usa un
+pool de conexiones (`psycopg_pool`) con `MINI_RAG_POSTGRES_POOL_MIN_SIZE` (por
+defecto `1`) y `MINI_RAG_POSTGRES_POOL_MAX_SIZE` (por defecto `10`).
 
 Los tres implementan el puerto `ChunkIndex` (`replace` y `search`) y viven cada
 uno en su módulo (`numpy_index.py`, `qdrant_index.py`, `postgres_index.py`) con
@@ -180,7 +184,9 @@ uv run mini-rag-ingest
 La CLI y el endpoint HTTP solo consultan el índice guardado: no ingieren. Hay
 que repetir la ingesta cuando cambian los documentos, el modelo o la
 configuración de embeddings, o el chunker. La CLI detecta el índice obsoleto y
-pide reingestar; el endpoint HTTP sirve el índice existente.
+pide reingestar; el endpoint HTTP comprueba la frescura en cada petición y
+responde `409` si el índice no corresponde, indicando ejecutar
+`mini-rag-ingest`.
 
 ### Cambiar los documentos
 
@@ -250,6 +256,12 @@ Variables: `MINI_RAG_HTTP_HOST` (por defecto `127.0.0.1`) y
 son JSON UTF-8. No tiene autenticación y sirve el índice ya ingerido (la ingesta
 es el proceso aparte `mini-rag-ingest`, no un endpoint).
 
+El servicio se construye una sola vez al arrancar (índice, embedder, modelo y
+pool de PostgreSQL) y se cierra al apagar. Comprueba la frescura del índice en
+cada petición y responde `409` si no corresponde a los documentos, modelo o
+pipeline actuales, indicando ejecutar `mini-rag-ingest`; reingestar no requiere
+reiniciar el servidor. Una configuración inválida impide arrancar.
+
 #### `POST /ask`
 
 ```bash
@@ -282,6 +294,8 @@ Respuesta (`200`, `application/json`):
 - `score` es la similitud de coseno redondeada a 6 decimales.
 - Pregunta vacía (`""`): `422` (validación); solo espacios: `400` con
   `{"detail": "la pregunta no puede estar vacía"}`.
+- Índice obsoleto: `409` con
+  `{"detail": "<motivo>. Ejecuta `mini-rag-ingest`."}`.
 
 #### `POST /chat`
 
@@ -315,6 +329,8 @@ data: {}
 - Si el modelo falla con el stream ya abierto: `event: error` con
   `{"detail": "..."}` y sin `event: done`.
 - Pregunta vacía o solo espacios: mismo `422`/`400` que `/ask`.
+- Índice obsoleto: mismo `409` JSON que `/ask` antes de abrir el stream SSE (no
+  un evento SSE).
 
 #### `GET /health`
 

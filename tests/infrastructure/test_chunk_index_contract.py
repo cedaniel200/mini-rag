@@ -26,18 +26,31 @@ def index(request, tmp_path):
         pytest.skip("MINI_RAG_TEST_POSTGRES_URL no está definida")
     psycopg = pytest.importorskip("psycopg")
     pytest.importorskip("pgvector")
+    pytest.importorskip("psycopg_pool")
     from pgvector.psycopg import register_vector
+    from psycopg_pool import ConnectionPool
 
     from mini_rag.infrastructure.outbound.index.postgres_index import PostgresIndex
 
     table = "mini_rag_contract"
-    connection = psycopg.connect(url, autocommit=True)
-    connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
-    connection.execute(f'DROP TABLE IF EXISTS "{table}"')
-    register_vector(connection)
-    yield PostgresIndex(connection, table=table)
-    connection.execute(f'DROP TABLE IF EXISTS "{table}"')
-    connection.close()
+    setup = psycopg.connect(url, autocommit=True)
+    setup.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    setup.execute(f'DROP TABLE IF EXISTS "{table}"')
+    setup.close()
+    pool = ConnectionPool(
+        url,
+        min_size=1,
+        max_size=2,
+        kwargs={"autocommit": True},
+        configure=register_vector,
+    )
+    pool.wait()
+    index = PostgresIndex(pool, table=table)
+    yield index
+    index.close()
+    cleanup = psycopg.connect(url, autocommit=True)
+    cleanup.execute(f'DROP TABLE IF EXISTS "{table}"')
+    cleanup.close()
 
 
 def _chunk(section: str) -> Chunk:

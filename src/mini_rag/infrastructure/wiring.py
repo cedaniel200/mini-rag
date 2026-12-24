@@ -5,12 +5,14 @@ Cada adaptador lee su propia configuración; aquí solo se ensamblan.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
 from mini_rag.application.ask_question import AskQuestion
 from mini_rag.application.ensure_fresh import EnsureIndexFresh
 from mini_rag.application.ingest_document import IngestDocument
 from mini_rag.application.retrieve_chunks import RetrieveChunks
 from mini_rag.domain.models import EmbeddingIdentity, IngestionStep
-from mini_rag.domain.ports import Chunker, DocumentExtractor
+from mini_rag.domain.ports import Chunker, ChunkIndex, DocumentExtractor
 from mini_rag.infrastructure.outbound.document.chunkers import build_chunker
 from mini_rag.infrastructure.outbound.document.config import ChunkerConfig, DocumentSourceConfig
 from mini_rag.infrastructure.outbound.document.extractors import file_extractor_for
@@ -20,6 +22,20 @@ from mini_rag.infrastructure.outbound.index.manifest import JsonManifest
 from mini_rag.infrastructure.outbound.providers.config import ChatConfig, EmbeddingConfig
 from mini_rag.infrastructure.outbound.providers.registry import build_chat, build_embedder
 from mini_rag.infrastructure.settings import Settings
+
+
+@dataclass(slots=True)
+class AskRuntime:
+    """Servicios de consulta que comparten índice y se liberan juntos."""
+
+    ask: AskQuestion
+    freshness: EnsureIndexFresh
+    index: ChunkIndex | None = field(default=None, repr=False)
+
+    def close(self) -> None:
+        """Libera los recursos del índice compartido."""
+        if self.index is not None:
+            self.index.close()
 
 
 def build_ingest(settings: Settings) -> IngestDocument:
@@ -40,9 +56,32 @@ def build_ingest(settings: Settings) -> IngestDocument:
 
 def build_ask(settings: Settings) -> AskQuestion:
     """Caso de uso que responde con el índice guardado."""
+    index = build_vector_store(VectorStoreConfig.from_env())
+    try:
+        return _build_ask(settings, index, EmbeddingConfig.from_env())
+    except BaseException:
+        index.close()
+        raise
+
+
+def build_ask_runtime(settings: Settings) -> AskRuntime:
+    """Construye una sola vez el índice y los servicios de consulta que lo comparten."""
+    store_config = VectorStoreConfig.from_env()
+    index = build_vector_store(store_config)
+    try:
+        embedding = EmbeddingConfig.from_env()
+        ask = _build_ask(settings, index, embedding)
+        freshness = _freshness(store_config, embedding)
+    except BaseException:
+        index.close()
+        raise
+    return AskRuntime(ask=ask, freshness=freshness, index=index)
+
+
+def _build_ask(settings: Settings, index: ChunkIndex, embedding: EmbeddingConfig) -> AskQuestion:
     return AskQuestion(
-        index=build_vector_store(VectorStoreConfig.from_env()),
-        embedder=build_embedder(EmbeddingConfig.from_env()),
+        index=index,
+        embedder=build_embedder(embedding),
         model=build_chat(ChatConfig.from_env()),
         top_k=settings.top_k,
     )
@@ -59,12 +98,15 @@ def build_retrieve(settings: Settings) -> RetrieveChunks:
 
 def build_freshness_check(settings: Settings) -> EnsureIndexFresh:
     """Comprueba que el índice corresponde a los documentos, modelo y pipeline actuales."""
-    store_config = VectorStoreConfig.from_env()
+    return _freshness(VectorStoreConfig.from_env(), EmbeddingConfig.from_env())
+
+
+def _freshness(store_config: VectorStoreConfig, embedding: EmbeddingConfig) -> EnsureIndexFresh:
     chunker = build_chunker(ChunkerConfig.from_env())
     return EnsureIndexFresh(
         _sources(),
         JsonManifest(ManifestConfig.from_env().directory),
-        _embedding_identity(EmbeddingConfig.from_env()),
+        _embedding_identity(embedding),
         _ingestion_pipeline(chunker, store_config),
     )
 

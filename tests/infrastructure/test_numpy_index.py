@@ -74,6 +74,22 @@ def test_round_trips_to_disk(tmp_path):
     assert (path / "chunks.json").exists()
 
 
+def test_existing_index_sees_changes_written_by_another_instance(tmp_path):
+    path = tmp_path / "index"
+    reader = NumpyIndex(path)
+    writer = NumpyIndex(path)
+    writer.replace([_chunk("A")], [[1.0, 0.0]])
+    assert [result.chunk.section for result in reader.search([1.0, 0.0], limit=1)] == ["A"]
+
+    longer = Chunk.from_text(
+        source="doc.md", section="B", text="texto de B con bastante más contenido que A"
+    )
+    writer.replace([longer], [[0.0, 1.0]])
+
+    results = reader.search([0.0, 1.0], limit=1)
+    assert [result.chunk.section for result in results] == ["B"]
+
+
 def test_round_trips_page_and_media_parts(tmp_path):
     path = tmp_path / "index"
     media = MediaRef(kind="image", mime_type="image/png", digest="abc", name="foto.png")

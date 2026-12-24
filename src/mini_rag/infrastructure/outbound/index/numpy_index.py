@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -56,8 +57,11 @@ class NumpyIndex:
         self._path = path
         self._chunks: list[Chunk] = []
         self._matrix: np.ndarray | None = None
+        self._signature: _Signature | None = None
+        self._lock = threading.Lock()
         if path is not None:
-            self._load()
+            with self._lock:
+                self._load()
 
     def replace(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
         chunks = list(chunks)
@@ -65,38 +69,52 @@ class NumpyIndex:
         if matrix.ndim != 2 or matrix.shape[0] != len(chunks):
             raise ValueError("cada fragmento necesita exactamente un vector")
 
-        self._chunks = chunks
-        self._matrix = _normalize(matrix) if chunks else None
-        self._save()
+        with self._lock:
+            self._chunks = chunks
+            self._matrix = _normalize(matrix) if chunks else None
+            self._save()
 
     def search(self, vector: Sequence[float], limit: int) -> list[RetrievedChunk]:
-        if not self._chunks or self._matrix is None or limit <= 0:
+        with self._lock:
+            if self._path is not None and _file_signature(self._path) != self._signature:
+                self._load()
+            chunks = self._chunks
+            matrix = self._matrix
+
+        if not chunks or matrix is None or limit <= 0:
             return []
 
         query = np.asarray(vector, dtype=float)
         if query.ndim != 1:
             raise ValueError("el vector debe ser de una dimensión")
-        if query.shape[0] != self._matrix.shape[1]:
+        if query.shape[0] != matrix.shape[1]:
             raise ValueError("la dimensión del vector no coincide con la del índice")
 
         norm = np.linalg.norm(query)
         if norm == 0:
             return []
 
-        scores = self._matrix @ (query / norm)
+        scores = matrix @ (query / norm)
         best = np.argsort(scores)[::-1][:limit]
-        return [RetrievedChunk(chunk=self._chunks[i], score=float(scores[i])) for i in best]
+        return [RetrievedChunk(chunk=chunks[i], score=float(scores[i])) for i in best]
+
+    def close(self) -> None:
+        """Sin recursos externos que liberar: el índice vive en memoria o en disco."""
+        return
 
     def _load(self) -> None:
         assert self._path is not None
-        matrix_file = self._path / _MATRIX_FILE
-        chunks_file = self._path / _CHUNKS_FILE
-        if not matrix_file.exists() or not chunks_file.exists():
+        signature = _file_signature(self._path)
+        if signature is None:
+            self._chunks = []
+            self._matrix = None
+            self._signature = None
             return
 
-        self._matrix = np.load(matrix_file)
-        rows = json.loads(chunks_file.read_text(encoding="utf-8"))
+        self._matrix = np.load(self._path / _MATRIX_FILE)
+        rows = json.loads((self._path / _CHUNKS_FILE).read_text(encoding="utf-8"))
         self._chunks = [chunk_from_record(row) for row in rows]
+        self._signature = signature
 
     def _save(self) -> None:
         if self._path is None:
@@ -107,6 +125,19 @@ class NumpyIndex:
         (self._path / _CHUNKS_FILE).write_text(
             json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8"
         )
+        self._signature = _file_signature(self._path)
+
+
+_Signature = tuple[tuple[int, int], tuple[int, int]]
+
+
+def _file_signature(path: Path) -> _Signature | None:
+    """Firma ``(mtime_ns, tamaño)`` de los dos archivos del índice en disco."""
+    files = (path / _MATRIX_FILE, path / _CHUNKS_FILE)
+    if any(not file.exists() for file in files):
+        return None
+    first, second = (file.stat() for file in files)
+    return (first.st_mtime_ns, first.st_size), (second.st_mtime_ns, second.st_size)
 
 
 def _normalize(matrix: np.ndarray) -> np.ndarray:

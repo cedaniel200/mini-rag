@@ -64,6 +64,10 @@ class ChunkIndex(Protocol):
         """Devuelve como máximo ``limit`` fragmentos, el mejor primero."""
         ...
 
+    def close(self) -> None:
+        """Libera conexiones y recursos del índice."""
+        ...
+
 
 class IndexManifest(Protocol):
     """Recuerda qué documentos y qué modelo generaron el índice."""

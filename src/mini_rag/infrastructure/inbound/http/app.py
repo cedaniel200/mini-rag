@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from mini_rag import __version__
-from mini_rag.application.ask_question import AskQuestion
+from mini_rag.domain.errors import StaleIndexError
 from mini_rag.domain.models import Citation
 from mini_rag.infrastructure.settings import Settings
-from mini_rag.infrastructure.wiring import build_ask
+from mini_rag.infrastructure.wiring import AskRuntime, build_ask_runtime
 
 _SCORE_DECIMALS = 6
 
@@ -44,20 +45,32 @@ class AskResponse(BaseModel):
     citations: list[CitationResponse]
 
 
-def create_app(ask_factory: Callable[[], AskQuestion] | None = None) -> FastAPI:
-    """Crea la app; ``ask_factory`` permite inyectar el caso de uso en pruebas."""
-    factory = ask_factory or _default_ask
-    app = FastAPI(title="mini-rag", version=__version__)
+def create_app(runtime_factory: Callable[[], AskRuntime] | None = None) -> FastAPI:
+    """Crea la app; ``runtime_factory`` permite inyectar el runtime en pruebas."""
+    factory = runtime_factory or _default_runtime
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        runtime = factory()
+        application.state.runtime = runtime
+        try:
+            yield
+        finally:
+            runtime.close()
+
+    app = FastAPI(title="mini-rag", version=__version__, lifespan=lifespan)
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
     @app.post("/ask", response_model=AskResponse)
-    def ask(request: AskRequest) -> dict[str, object]:
-        ask_question = factory()
+    def ask(request: AskRequest, http_request: Request) -> dict[str, object]:
+        _ensure_question(request.question)
+        runtime = _runtime(http_request)
+        _ensure_fresh(runtime)
         try:
-            answer = ask_question(request.question)
+            answer = runtime.ask(request.question)
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
         return {
@@ -66,10 +79,12 @@ def create_app(ask_factory: Callable[[], AskQuestion] | None = None) -> FastAPI:
         }
 
     @app.post("/chat")
-    def chat(request: AskRequest) -> StreamingResponse:
-        ask_question = factory()
+    def chat(request: AskRequest, http_request: Request) -> StreamingResponse:
+        _ensure_question(request.question)
+        runtime = _runtime(http_request)
+        _ensure_fresh(runtime)
         try:
-            citations, tokens = ask_question.stream(request.question)
+            citations, tokens = runtime.ask.stream(request.question)
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
         return StreamingResponse(
@@ -81,8 +96,28 @@ def create_app(ask_factory: Callable[[], AskQuestion] | None = None) -> FastAPI:
     return app
 
 
-def _default_ask() -> AskQuestion:
-    return build_ask(Settings.from_env())
+def _default_runtime() -> AskRuntime:
+    return build_ask_runtime(Settings.from_env())
+
+
+def _runtime(request: Request) -> AskRuntime:
+    runtime: AskRuntime = request.app.state.runtime
+    return runtime
+
+
+def _ensure_question(question: str) -> None:
+    if not question.strip():
+        raise HTTPException(status_code=400, detail="la pregunta no puede estar vacía")
+
+
+def _ensure_fresh(runtime: AskRuntime) -> None:
+    try:
+        runtime.freshness()
+    except StaleIndexError as error:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{error}. Ejecuta `mini-rag-ingest`.",
+        ) from error
 
 
 def _citation_payload(citation: Citation) -> dict[str, object]:
