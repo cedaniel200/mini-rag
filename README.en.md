@@ -42,7 +42,7 @@ git clone https://github.com/cedaniel200/mini-rag.git
 cd mini-rag
 uv sync --all-extras
 cp .env.example .env      # fill in MINI_RAG_API_KEY
-uv run mini-rag ingest
+uv run mini-rag-ingest
 ```
 
 `.env` is not committed: it holds the key. `.env.example` is, and documents the
@@ -181,13 +181,16 @@ Variables: `MINI_RAG_HTTP_HOST` (default `127.0.0.1`) and
   `event: error`.
 - `GET /health` → `{"status": "ok"}`.
 
-The CLI (`cli/`) and HTTP (`http/`) are separate inbound adapters:
-both call the same use cases and `wiring.py`. To remove one:
+Ingestion (`ingestion/`, `mini-rag-ingest` script), the query CLI (`cli/`,
+`mini-rag` script) and HTTP (`http/`, `mini-rag-http` script) are separate
+inbound adapters: all call the same use cases and `wiring.py`. To remove one:
 
 - **Remove HTTP**: delete `src/mini_rag/http/`, the `http` extra, the
   `mini-rag-http` script and `tests/http/`.
 - **Remove CLI**: delete `src/mini_rag/cli/`, the `mini-rag` script and their
-  tests; the endpoint keeps working.
+  tests; the endpoint keeps working and `mini-rag-ingest` still indexes.
+- **Remove ingestion**: delete `src/mini_rag/ingestion/`, the `mini-rag-ingest`
+  script and its tests.
 
 `mini_rag.qa` is a shared internal surface (it depends on neither CLI nor HTTP);
 it can be kept or removed separately in a fork.
@@ -244,7 +247,7 @@ get these commands.
    by commas, or a folder with top-level `.md`, `.txt` and `.pdf` files, sorted
    by name. Documents cannot share a name.
 2. If the paths change, update `MINI_RAG_DOCUMENT` in `.env`.
-3. Run `uv run mini-rag ingest`.
+3. Run `uv run mini-rag-ingest`.
 
 `ask` fails until ingestion runs: the stored index belongs to other documents or
 to another embedding model.
@@ -256,7 +259,8 @@ src/mini_rag/
 ├── domain/           # models and ports, no dependencies
 ├── application/      # use cases: ingestion, retrieval and query
 ├── infrastructure/   # model providers, vector stores, file reading
-├── cli/              # command-line entry point
+├── ingestion/        # ingestion entry point (indexes documents)
+├── cli/              # command-line entry point (ask)
 ├── http/             # optional HTTP endpoint (FastAPI)
 ├── presentation/     # shared utilities (Markdown cleanup)
 └── qa/               # internal commands: trace and retrieval
@@ -277,9 +281,10 @@ traces/               # traces from the internal surface; not committed
   `ingestion_pipeline`; switching it requires re-ingesting. Adding another one
   (e.g. Milvus) is a new module + a registry entry; removing one is deleting the
   module and the entry. Contract tests run against all of them.
-- **CLI and HTTP separated**: both are inbound adapters over the same use
-cases; `mini_rag.qa` is internal and shared. Either can be removed without
-touching the core.
+- **CLI, HTTP and ingestion separated**: all are inbound adapters over the same
+  use cases; ingestion is a separate batch process (`mini-rag-ingest`) and
+  `mini_rag.qa` is internal and shared. Each can be removed without touching the
+  core.
 - **Shared presentation utilities**: `presentation/markdown.py` holds Markdown
   cleanup (whole text and incremental stream), reusable by any inbound adapter.
 - **Pluggable provider per profile and capability**: chat and embeddings are

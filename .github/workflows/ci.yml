@@ -53,6 +53,11 @@ jobs:
             unzip -l "$wheel"
             exit 1
           fi
+          if ! unzip -l "$wheel" | grep -q 'mini_rag/ingestion/app.py'; then
+            echo "::error::$(basename "$wheel") no incluye mini_rag/ingestion/app.py: el paquete no trae la ingesta"
+            unzip -l "$wheel"
+            exit 1
+          fi
           if unzip -l "$wheel" | grep -q 'mini_rag/qa/'; then
             echo "::error::$(basename "$wheel") incluye mini_rag/qa; revisa el exclude de [tool.hatch.build.targets.wheel]"
             exit 1

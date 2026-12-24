@@ -32,6 +32,7 @@ http = [
 
 [project.scripts]
 mini-rag = "mini_rag.cli.app:main"
+mini-rag-ingest = "mini_rag.ingestion.app:main"
 mini-rag-http = "mini_rag.http.server:main"
 
 [build-system]

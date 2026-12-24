@@ -8,7 +8,7 @@
 
   <g font-family="Menlo, Monaco, Consolas, 'DejaVu Sans Mono', monospace" font-size="14">
     <text x="24" y="66" fill="#7ee787">$</text>
-    <text x="42" y="66" fill="#e6edf3">uv run mini-rag ingest</text>
+    <text x="42" y="66" fill="#e6edf3">uv run mini-rag-ingest</text>
 
     <text x="24" y="94" fill="#c9d1d9">8 fragmentos indexados.</text>
 

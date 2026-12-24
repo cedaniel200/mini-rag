@@ -130,3 +130,10 @@ def test_stream_with_markdown_keeps_the_fragments(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert code == 0
     assert captured.out == "**Hola.**\n\nSecciones consultadas: Composición\n"
+
+
+def test_the_product_cli_has_no_ingest_command():
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["ingest"])
+
+    assert exit_info.value.code == 2
