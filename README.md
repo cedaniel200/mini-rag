@@ -509,6 +509,9 @@ cliente con una sesión HTTP simulada. **La evaluación de la calidad de las
 respuestas del modelo queda pendiente**: hoy se prueba que la app funciona, no
 que responda bien.
 
+Para las pruebas de integración de PostgreSQL, exporta
+`MINI_RAG_TEST_POSTGRES_URL` (en CI se define con el servicio `pgvector`).
+
 ## Práctica
 
 Si quieres escribir las pruebas de evaluación (evals) desde cero, con un clon o un fork:

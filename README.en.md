@@ -508,6 +508,9 @@ client with a simulated HTTP session. **Evaluating the quality of the model
 answers is still pending**: today the app is tested for working, not for
 answering well.
 
+For the PostgreSQL integration tests, export `MINI_RAG_TEST_POSTGRES_URL` (in CI
+it is set with the `pgvector` service).
+
 ## Practice
 
 If you want to write the evaluation tests (evals) from scratch, with a clone or a fork:
