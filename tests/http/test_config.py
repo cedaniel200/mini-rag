@@ -24,34 +24,33 @@ def test_defaults_are_secure():
         8000,
         "required",
     )
-    with pytest.raises(ValueError, match="MINI_RAG_HTTP_API_KEY"):
-        HttpConfig()
+    config = HttpConfig()
+    assert (config.host, config.port, config.auth_enabled) == ("127.0.0.1", 8000, True)
 
 
 def test_rejects_invalid_port():
     with pytest.raises(ValueError, match="65535"):
-        HttpConfig(port=0, auth_enabled=False)
+        HttpConfig(port=0)
     with pytest.raises(ValueError, match="65535"):
-        HttpConfig(port=70000, auth_enabled=False)
+        HttpConfig(port=70000)
 
 
-def test_from_env_reads_host_port_and_keys(monkeypatch):
+def test_from_env_reads_host_port_and_auth(monkeypatch):
     _clear_http_env(monkeypatch)
     monkeypatch.setenv("MINI_RAG_HTTP_HOST", "0.0.0.0")
     monkeypatch.setenv("MINI_RAG_HTTP_PORT", "9000")
-    monkeypatch.setenv("MINI_RAG_HTTP_API_KEY", " uno, dos , ,tres ")
 
     config = HttpConfig.from_env()
 
     assert (config.host, config.port, config.auth_enabled) == ("0.0.0.0", 9000, True)
-    assert config.api_keys == ("uno", "dos", "tres")
 
 
-def test_from_env_defaults_to_required_auth_and_needs_a_key(monkeypatch):
+def test_from_env_does_not_require_an_api_key(monkeypatch):
     _clear_http_env(monkeypatch)
 
-    with pytest.raises(ValueError, match="MINI_RAG_HTTP_API_KEY"):
-        HttpConfig.from_env()
+    config = HttpConfig.from_env()
+
+    assert (config.host, config.port, config.auth_enabled) == ("127.0.0.1", 8000, True)
 
 
 def test_from_env_rejects_non_integer_port(monkeypatch):
@@ -69,8 +68,6 @@ def test_from_env_accepts_auth_off_without_keys(monkeypatch):
     config = HttpConfig.from_env()
 
     assert config.auth_enabled is False
-    assert config.api_keys == ()
-    assert config.is_authorized("cualquier-cosa") is True
 
 
 def test_from_env_rejects_unknown_auth_mode(monkeypatch):
@@ -79,12 +76,3 @@ def test_from_env_rejects_unknown_auth_mode(monkeypatch):
 
     with pytest.raises(ValueError, match="MINI_RAG_HTTP_AUTH"):
         HttpConfig.from_env()
-
-
-def test_is_authorized_accepts_any_key_and_rejects_others():
-    config = HttpConfig(api_keys=("vieja", "nueva"))
-
-    assert config.is_authorized("vieja") is True
-    assert config.is_authorized("nueva") is True
-    assert config.is_authorized("otra") is False
-    assert config.is_authorized("") is False

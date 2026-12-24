@@ -280,6 +280,12 @@ claves separadas por coma para rotarlas sin reiniciar el servicio. Para
 desarrollo local puedes desactivarla con `MINI_RAG_HTTP_AUTH=off`. Los probes
 `/health` y `/ready` son públicos.
 
+Las claves se validan mediante el puerto `ApiKeyVerifier` (`domain/ports.py`);
+el adaptador por defecto `EnvApiKeys` vive en
+`infrastructure/outbound/auth/` y lee `MINI_RAG_HTTP_API_KEY`. Para usar otra
+fuente (Postgres, Vault, etc.), implementa el puerto en un adaptador outbound y
+cambia `build_api_key_verifier()` en `wiring.py`, sin tocar el HTTP.
+
 Cada respuesta incluye `X-Request-ID` (se respeta el entrante si es válido o se
 genera uno) y cada petición registra una línea JSON con `event`, `request_id`,
 `method`, `path`, `status` y `duration_ms`, sin cuerpo, query, cabeceras ni

@@ -278,6 +278,12 @@ comma-separated keys to rotate them without restarting the service. For local
 development you can disable it with `MINI_RAG_HTTP_AUTH=off`. The `/health` and
 `/ready` probes are public.
 
+Keys are validated through the `ApiKeyVerifier` port (`domain/ports.py`); the
+default `EnvApiKeys` adapter lives in `infrastructure/outbound/auth/` and reads
+`MINI_RAG_HTTP_API_KEY`. To use another source (Postgres, Vault, etc.),
+implement the port in an outbound adapter and change
+`build_api_key_verifier()` in `wiring.py`, without touching HTTP.
+
 Every response includes `X-Request-ID` (a valid incoming ID is preserved,
 otherwise one is generated) and every request logs a JSON line with `event`,
 `request_id`, `method`, `path`, `status` and `duration_ms`, without body, query,

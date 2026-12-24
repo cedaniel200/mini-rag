@@ -18,9 +18,14 @@ from pydantic import BaseModel, Field
 from mini_rag import __version__
 from mini_rag.domain.errors import StaleIndexError
 from mini_rag.domain.models import Citation
+from mini_rag.domain.ports import ApiKeyVerifier
 from mini_rag.infrastructure.inbound.http.config import HttpConfig
 from mini_rag.infrastructure.settings import Settings
-from mini_rag.infrastructure.wiring import AskRuntime, build_ask_runtime
+from mini_rag.infrastructure.wiring import (
+    AskRuntime,
+    build_api_key_verifier,
+    build_ask_runtime,
+)
 
 _SCORE_DECIMALS = 6
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -56,10 +61,14 @@ class AskResponse(BaseModel):
 def create_app(
     runtime_factory: Callable[[], AskRuntime] | None = None,
     http_config: HttpConfig | None = None,
+    api_key_verifier: ApiKeyVerifier | None = None,
 ) -> FastAPI:
-    """Crea la app; ``runtime_factory`` permite inyectar el runtime en pruebas."""
+    """Crea la app; los parámetros permiten inyectar runtime y verificador en pruebas."""
     config = http_config or HttpConfig.from_env()
     factory = runtime_factory or _default_runtime
+    verifier = api_key_verifier
+    if config.auth_enabled and verifier is None:
+        verifier = build_api_key_verifier()
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -72,6 +81,7 @@ def create_app(
 
     app = FastAPI(title="mini-rag", version=__version__, lifespan=lifespan)
     app.state.http_config = config
+    app.state.api_key_verifier = verifier
 
     @app.middleware("http")
     async def log_request(request: Request, call_next):
@@ -162,7 +172,8 @@ def _authorize(request: Request) -> None:
     if len(parts) != 2 or parts[0].lower() != "bearer":
         raise _unauthorized()
     token = parts[1].strip()
-    if not token or not config.is_authorized(token):
+    verifier: ApiKeyVerifier | None = request.app.state.api_key_verifier
+    if not token or verifier is None or not verifier.verify(token):
         raise _unauthorized()
 
 

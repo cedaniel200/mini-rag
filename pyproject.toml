@@ -112,6 +112,7 @@ modules = [
 name = "Adaptadores outbound independientes"
 type = "independence"
 modules = [
+    "mini_rag.infrastructure.outbound.auth",
     "mini_rag.infrastructure.outbound.document",
     "mini_rag.infrastructure.outbound.index",
     "mini_rag.infrastructure.outbound.providers",

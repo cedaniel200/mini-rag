@@ -24,9 +24,10 @@ def main() -> int:
     try:
         config = HttpConfig.from_env()
         configure_logging()
+        app = create_app(http_config=config)
     except ValueError as error:
         raise SystemExit(str(error)) from None
-    uvicorn.run(create_app(http_config=config), host=config.host, port=config.port)
+    uvicorn.run(app, host=config.host, port=config.port)
     return 0
 
 

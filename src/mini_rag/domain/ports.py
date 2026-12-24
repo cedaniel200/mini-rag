@@ -95,3 +95,11 @@ class LanguageModel(Protocol):
     def stream(self, prompt: str) -> Iterator[str]:
         """Devuelve la salida del modelo en fragmentos de texto, en orden."""
         ...
+
+
+class ApiKeyVerifier(Protocol):
+    """Comprueba si un token de acceso es válido."""
+
+    def verify(self, token: str) -> bool:
+        """Devuelve ``True`` si el token corresponde a una credencial válida."""
+        ...

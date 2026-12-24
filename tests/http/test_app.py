@@ -86,14 +86,30 @@ class FakeRuntime:
         self.closed = True
 
 
-AUTH_CONFIG = HttpConfig(api_keys=("clave-uno", "clave-dos"))
+class FakeVerifier:
+    def __init__(self, keys=("clave-uno", "clave-dos")):
+        self.keys = tuple(keys)
+        self.calls = []
+
+    def verify(self, token):
+        self.calls.append(token)
+        return token in self.keys
+
+
+AUTH_CONFIG = HttpConfig()
 
 
 @contextmanager
-def _client(runtime=None, http_config=None):
+def _client(runtime=None, http_config=None, api_key_verifier=None):
     fake = runtime or FakeRuntime()
     config = http_config or HttpConfig(auth_enabled=False)
-    with TestClient(create_app(runtime_factory=lambda: fake, http_config=config)) as client:
+    with TestClient(
+        create_app(
+            runtime_factory=lambda: fake,
+            http_config=config,
+            api_key_verifier=api_key_verifier,
+        )
+    ) as client:
         yield client, fake
 
 
@@ -192,7 +208,7 @@ def test_health_remains_live_when_the_index_is_not_ready():
 
 
 def test_ask_and_chat_require_authorization():
-    with _client(http_config=AUTH_CONFIG) as (client, fake):
+    with _client(http_config=AUTH_CONFIG, api_key_verifier=FakeVerifier()) as (client, fake):
         for path in ("/ask", "/chat"):
             response = client.post(path, json={"question": "pregunta"})
             assert response.status_code == 401
@@ -206,7 +222,7 @@ def test_ask_and_chat_require_authorization():
     "headers", [{}, {"Authorization": "Basic clave-uno"}, {"Authorization": "Bearer"}]
 )
 def test_rejects_invalid_authorization_headers(headers):
-    with _client(http_config=AUTH_CONFIG) as (client, _):
+    with _client(http_config=AUTH_CONFIG, api_key_verifier=FakeVerifier()) as (client, _):
         response = client.post("/ask", json={"question": "pregunta"}, headers=headers)
 
     assert response.status_code == 401
@@ -215,7 +231,7 @@ def test_rejects_invalid_authorization_headers(headers):
 
 
 def test_rejects_an_incorrect_key():
-    with _client(http_config=AUTH_CONFIG) as (client, _):
+    with _client(http_config=AUTH_CONFIG, api_key_verifier=FakeVerifier()) as (client, _):
         response = client.post(
             "/ask",
             json={"question": "pregunta"},
@@ -228,7 +244,7 @@ def test_rejects_an_incorrect_key():
 
 @pytest.mark.parametrize("path", ["/ask", "/chat"])
 def test_accepts_a_valid_bearer_key(path):
-    with _client(http_config=AUTH_CONFIG) as (client, fake):
+    with _client(http_config=AUTH_CONFIG, api_key_verifier=FakeVerifier()) as (client, fake):
         response = client.post(
             path,
             json={"question": "pregunta"},
@@ -240,7 +256,7 @@ def test_accepts_a_valid_bearer_key(path):
 
 
 def test_bearer_scheme_is_case_insensitive():
-    with _client(http_config=AUTH_CONFIG) as (client, _):
+    with _client(http_config=AUTH_CONFIG, api_key_verifier=FakeVerifier()) as (client, _):
         response = client.post(
             "/ask",
             json={"question": "pregunta"},
@@ -251,7 +267,7 @@ def test_bearer_scheme_is_case_insensitive():
 
 
 def test_accepts_any_of_several_keys_for_rotation():
-    with _client(http_config=AUTH_CONFIG) as (client, _):
+    with _client(http_config=AUTH_CONFIG, api_key_verifier=FakeVerifier()) as (client, _):
         for key in ("clave-uno", "clave-dos"):
             response = client.post(
                 "/ask",
@@ -261,8 +277,27 @@ def test_accepts_any_of_several_keys_for_rotation():
             assert response.status_code == 200
 
 
+def test_uses_the_injected_api_key_verifier():
+    verifier = FakeVerifier(["solo-esta"])
+    with _client(http_config=AUTH_CONFIG, api_key_verifier=verifier) as (client, _):
+        accepted = client.post(
+            "/ask",
+            json={"question": "pregunta"},
+            headers=_auth_headers("solo-esta"),
+        )
+        rejected = client.post(
+            "/ask",
+            json={"question": "pregunta"},
+            headers=_auth_headers("clave-uno"),
+        )
+
+    assert accepted.status_code == 200
+    assert rejected.status_code == 401
+    assert verifier.calls == ["solo-esta", "clave-uno"]
+
+
 def test_health_and_ready_are_public():
-    with _client(http_config=AUTH_CONFIG) as (client, _):
+    with _client(http_config=AUTH_CONFIG, api_key_verifier=FakeVerifier()) as (client, _):
         assert client.get("/health").status_code == 200
         assert client.get("/ready").status_code == 200
 
@@ -270,6 +305,19 @@ def test_health_and_ready_are_public():
 def test_auth_disabled_allows_requests_without_a_header():
     with _client(http_config=HttpConfig(auth_enabled=False)) as (client, _):
         assert client.post("/ask", json={"question": "pregunta"}).status_code == 200
+
+
+def test_auth_disabled_does_not_build_the_default_verifier(monkeypatch):
+    monkeypatch.delenv("MINI_RAG_HTTP_API_KEY", raising=False)
+    with _client(http_config=HttpConfig(auth_enabled=False)) as (client, _):
+        assert client.post("/ask", json={"question": "pregunta"}).status_code == 200
+
+
+def test_auth_enabled_fails_without_a_key(monkeypatch):
+    monkeypatch.delenv("MINI_RAG_HTTP_API_KEY", raising=False)
+
+    with pytest.raises(ValueError, match="MINI_RAG_HTTP_API_KEY"):
+        create_app(runtime_factory=lambda: FakeRuntime(), http_config=HttpConfig())
 
 
 def test_request_id_is_reflected_and_logged_without_sensitive_data(caplog):
