@@ -19,9 +19,10 @@ except ImportError as error:
         "Qdrant no está instalado. Instálalo con `uv sync --extra qdrant`."
     ) from error
 
-from mini_rag.domain.models import Chunk, RetrievedChunk
+from mini_rag.domain.models import Chunk, RetrievedChunk, SimilarityMetric
 from mini_rag.domain.ports import ChunkIndex
 from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
+from mini_rag.infrastructure.outbound.index.config import similarity_metric_from_env
 
 DEFAULT_QDRANT_COLLECTION = "mini_rag"
 DEFAULT_QDRANT_PATH = "qdrant-data"
@@ -37,6 +38,7 @@ class QdrantIndexConfig:
     path: Path | None = None
     url: str | None = None
     api_key: str | None = None
+    metric: SimilarityMetric = SimilarityMetric.COSINE
 
     def __post_init__(self) -> None:
         if not self.collection.strip():
@@ -49,10 +51,11 @@ class QdrantIndexConfig:
         url = _env("MINI_RAG_QDRANT_URL")
         api_key = _env("MINI_RAG_QDRANT_API_KEY")
         collection = _env("MINI_RAG_QDRANT_COLLECTION") or DEFAULT_QDRANT_COLLECTION
+        metric = similarity_metric_from_env()
         if url:
-            return cls(collection=collection, url=url, api_key=api_key)
+            return cls(collection=collection, url=url, api_key=api_key, metric=metric)
         path = Path(_env("MINI_RAG_QDRANT_PATH") or DEFAULT_QDRANT_PATH)
-        return cls(collection=collection, path=path)
+        return cls(collection=collection, path=path, metric=metric)
 
     def fingerprint(self) -> str:
         location = self.url or str(self.path)
@@ -66,12 +69,14 @@ def config_from_env() -> QdrantIndexConfig:
 def create_index(config: QdrantIndexConfig) -> ChunkIndex:
     if config.url:
         client = QdrantClient(url=config.url, api_key=config.api_key)
-        return QdrantIndex(client, collection=config.collection, serialize=False)
+        return QdrantIndex(
+            client, collection=config.collection, serialize=False, metric=config.metric
+        )
     client = QdrantClient(
         path=str(config.path),
         force_disable_check_same_thread=True,
     )
-    return QdrantIndex(client, collection=config.collection)
+    return QdrantIndex(client, collection=config.collection, metric=config.metric)
 
 
 def _env(name: str) -> str:
@@ -79,7 +84,7 @@ def _env(name: str) -> str:
 
 
 class QdrantIndex:
-    """``ChunkIndex`` que delega en Qdrant con similitud de coseno.
+    """``ChunkIndex`` que delega en Qdrant con la métrica configurada (coseno).
 
     El nombre lógico de ``collection`` es un alias que apunta a una colección
     física versionada (``<collection>__<id>``). Reemplazar el índice crea una
@@ -90,12 +95,17 @@ class QdrantIndex:
     """
 
     def __init__(
-        self, client: QdrantClient, collection: str = "mini_rag", serialize: bool = True
+        self,
+        client: QdrantClient,
+        collection: str = "mini_rag",
+        serialize: bool = True,
+        metric: SimilarityMetric = SimilarityMetric.COSINE,
     ) -> None:
         self._client = client
         self._collection = collection
         self._collection_prefix = f"{collection}__"
         self._lock = threading.Lock() if serialize else None
+        self._metric = metric
 
     def replace(self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]]) -> None:
         chunk_list = list(chunks)
@@ -107,6 +117,7 @@ class QdrantIndex:
             dimension == 0 or any(len(vector) != dimension for vector in vector_list)
         ):
             raise ValueError("todos los vectores deben tener la misma dimensión")
+        distance = _distance_for(self._metric)
 
         with self._lock or nullcontext():
             if not chunk_list:
@@ -118,9 +129,7 @@ class QdrantIndex:
             try:
                 self._client.create_collection(
                     collection_name=new_collection,
-                    vectors_config=models.VectorParams(
-                        size=dimension, distance=models.Distance.COSINE
-                    ),
+                    vectors_config=models.VectorParams(size=dimension, distance=distance),
                 )
                 points = [
                     models.PointStruct(
@@ -227,6 +236,17 @@ class QdrantIndex:
                 self._client.delete_collection(collection_name)
         except Exception as error:
             _LOGGER.warning("no se pudo limpiar la colección %s: %s", collection_name, error)
+
+
+def _distance_for(metric: SimilarityMetric) -> models.Distance:
+    """Traduce la métrica de dominio a la distancia de Qdrant."""
+    if metric == SimilarityMetric.COSINE:
+        return models.Distance.COSINE
+    name = metric.value if isinstance(metric, SimilarityMetric) else metric
+    raise ValueError(
+        f"métrica no soportada por el índice qdrant: {name!r}; "
+        f"soportadas: {SimilarityMetric.COSINE.value}"
+    )
 
 
 def _is_missing_collection(error: Exception) -> bool:

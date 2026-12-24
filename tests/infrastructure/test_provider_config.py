@@ -1,5 +1,6 @@
 import pytest
 
+from mini_rag.domain.models import SimilarityMetric
 from mini_rag.infrastructure.outbound.providers.config import (
     ChatConfig,
     EmbeddingConfig,
@@ -26,6 +27,7 @@ def _clean_env(monkeypatch):
         "MINI_RAG_EMBEDDING_API_KEY",
         "MINI_RAG_EMBEDDING_BASE_URL",
         "MINI_RAG_EMBEDDING_MODEL",
+        "MINI_RAG_EMBEDDING_METRIC",
         "MINI_RAG_API_KEY",
         "MINI_RAG_PROVIDER_TIMEOUT",
         "MINI_RAG_PROVIDER_MAX_RETRIES",
@@ -98,6 +100,27 @@ def test_embedding_defaults_come_from_the_profile(monkeypatch):
     assert config.provider.name == "nvidia"
     assert config.base_url == "https://integrate.api.nvidia.com/v1"
     assert config.model == "nvidia/nemotron-3.5-embed-8b"
+    assert config.metric is SimilarityMetric.COSINE
+
+
+def test_embedding_reads_the_metric_from_the_environment(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_API_KEY", "clave")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_METRIC", " COSINE ")
+
+    assert EmbeddingConfig.from_env().metric is SimilarityMetric.COSINE
+
+
+def test_embedding_rejects_an_unsupported_metric(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_API_KEY", "clave")
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_METRIC", "dot")
+
+    with pytest.raises(ValueError) as error:
+        EmbeddingConfig.from_env()
+
+    message = str(error.value)
+    assert "MINI_RAG_EMBEDDING_METRIC" in message
+    assert "cosine" in message
+    assert "dot" in message
 
 
 def test_embedding_uses_the_shared_key_when_its_own_is_missing(monkeypatch):

@@ -73,8 +73,8 @@ key, override it:
 - **Chat**: `MINI_RAG_CHAT_PROVIDER`, `MINI_RAG_CHAT_API_KEY`,
   `MINI_RAG_CHAT_MODEL` and `MINI_RAG_CHAT_BASE_URL`.
 - **Embeddings**: `MINI_RAG_EMBEDDING_PROVIDER`,
-  `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` and
-  `MINI_RAG_EMBEDDING_BASE_URL`.
+  `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL`,
+  `MINI_RAG_EMBEDDING_BASE_URL` and `MINI_RAG_EMBEDDING_METRIC`.
 
 The profile only provides the defaults: these variables override them.
 
@@ -165,6 +165,22 @@ real collection with the logical name exists (installations predating aliases),
 it is migrated on the next `replace` by removing it just before creating the
 alias. In local mode, index operations are serialized by a single-process lock
 so the client can be shared between threads.
+
+### Similarity metric
+
+`MINI_RAG_EMBEDDING_METRIC` (default `cosine`) chooses the metric used to
+compare vectors; for now `cosine` is the only supported value. The same variable
+feeds the manifest's embedding identity and every index configuration, and
+changing it invalidates the manifest and requires re-ingestion.
+
+The `score` contract for retrieved chunks and citations is "higher is better".
+With `cosine` it is cosine similarity. The scale depends on the metric, and
+scores are not comparable across metrics.
+
+To add another metric, extend `SimilarityMetric` in the domain and map it in
+each index adapter in use: in Qdrant to `Distance`, in PostgreSQL to its HNSW
+opclass, operator and score expression, and in NumPy to the search calculation.
+The application, HTTP and ingestion do not change.
 
 To use **PostgreSQL with `pgvector`**:
 
@@ -351,7 +367,8 @@ Response (`200`, `application/json`):
 
 - `page` is `null` except in PDF (page number); `media` is a list of
   `{"kind", "mime_type", "digest", "name"}`.
-- `score` is cosine similarity rounded to 6 decimals.
+- `score` follows the "higher is better" contract and, with the default
+  `cosine` metric, is cosine similarity rounded to 6 decimals.
 - Empty question (`""`): `422` (validation); whitespace only: `400` with
   `{"detail": "la pregunta no puede estar vacía"}` (message in Spanish).
 - Missing authorization or wrong key: `401` with `WWW-Authenticate: Bearer` and
@@ -467,7 +484,8 @@ the chunks, without calling the chat model.
 ```
 
 - `schema` versions the contract: a shape change does not silently break the eval.
-- `score` is cosine similarity, not a percentage.
+- `score` is cosine similarity (higher is better; not comparable across
+  metrics), not a percentage.
 - Errors go to `stderr` and the exit code is `1`.
 - Traces are stored by redirecting to `traces/`, which is not committed.
 
@@ -574,10 +592,10 @@ it can be kept or removed separately in a fork.
 - **The index is bound to the document, the model and the ingestion pipeline**:
   the manifest (`index/manifest.json`) carries `schema_version` and stores
   `documents` (source and hash of each document), `embedding` (provider, model,
-  dimension, modalities and input schema) and `ingestion_pipeline` (ingestion
-  steps; today the chunker fingerprint). If the document, the embedding
-  configuration, the ingestion pipeline or the schema changes, `ingest`
-  reindexes and `ask` detects it before answering.
+  dimension, modalities, input schema and metric) and `ingestion_pipeline`
+  (ingestion steps; today the chunker fingerprint). If the document, the
+  embedding configuration, the ingestion pipeline or the schema changes,
+  `ingest` reindexes and `ask` detects it before answering.
 - **Embeddings by role and capability**: `Embedder` separates
   `embed_documents` and `embed_query`, and receives `EmbeddingInput` (text or
   media parts). The profile declares `modalities` and the manifest stores

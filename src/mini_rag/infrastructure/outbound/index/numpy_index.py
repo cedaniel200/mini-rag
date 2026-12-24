@@ -19,9 +19,10 @@ from pathlib import Path
 
 import numpy as np
 
-from mini_rag.domain.models import Chunk, RetrievedChunk
+from mini_rag.domain.models import Chunk, RetrievedChunk, SimilarityMetric
 from mini_rag.domain.ports import ChunkIndex
 from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
+from mini_rag.infrastructure.outbound.index.config import similarity_metric_from_env
 
 _MATRIX_FILE = "matrix.npy"
 _CHUNKS_FILE = "chunks.json"
@@ -30,13 +31,17 @@ DEFAULT_NUMPY_INDEX_DIR = "index"
 
 @dataclass(frozen=True, slots=True)
 class NumpyIndexConfig:
-    """Carpeta donde se guarda el índice numpy."""
+    """Carpeta donde se guarda el índice numpy y su métrica de similitud."""
 
     path: Path
+    metric: SimilarityMetric = SimilarityMetric.COSINE
 
     @classmethod
     def from_env(cls) -> NumpyIndexConfig:
-        return cls(path=Path(os.getenv("MINI_RAG_INDEX_DIR", DEFAULT_NUMPY_INDEX_DIR)))
+        return cls(
+            path=Path(os.getenv("MINI_RAG_INDEX_DIR", DEFAULT_NUMPY_INDEX_DIR)),
+            metric=similarity_metric_from_env(),
+        )
 
     def fingerprint(self) -> str:
         return "numpy"
@@ -47,14 +52,17 @@ def config_from_env() -> NumpyIndexConfig:
 
 
 def create_index(config: NumpyIndexConfig) -> ChunkIndex:
-    return NumpyIndex(config.path)
+    return NumpyIndex(config.path, metric=config.metric)
 
 
 class NumpyIndex:
-    """``ChunkIndex`` que ordena los fragmentos por similitud de coseno."""
+    """``ChunkIndex`` que ordena los fragmentos por la métrica configurada (coseno)."""
 
-    def __init__(self, path: Path | None = None) -> None:
+    def __init__(
+        self, path: Path | None = None, metric: SimilarityMetric = SimilarityMetric.COSINE
+    ) -> None:
         self._path = path
+        self._metric = _supported_metric(metric)
         self._chunks: list[Chunk] = []
         self._matrix: np.ndarray | None = None
         self._signature: _Signature | None = None
@@ -140,6 +148,17 @@ class NumpyIndex:
 
 
 _Signature = tuple[tuple[int, int], tuple[int, int]]
+
+
+def _supported_metric(metric: SimilarityMetric) -> SimilarityMetric:
+    """Valida la métrica; hoy el índice solo implementa coseno."""
+    if metric == SimilarityMetric.COSINE:
+        return metric
+    name = metric.value if isinstance(metric, SimilarityMetric) else metric
+    raise ValueError(
+        f"métrica no soportada por el índice numpy: {name!r}; "
+        f"soportadas: {SimilarityMetric.COSINE.value}"
+    )
 
 
 def _file_signature(path: Path) -> _Signature | None:

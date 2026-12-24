@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from mini_rag.domain.models import SimilarityMetric
 from mini_rag.infrastructure.outbound.index.config import ManifestConfig, VectorStoreConfig
 from mini_rag.infrastructure.outbound.index.factory import build_vector_store
 from mini_rag.infrastructure.outbound.index.numpy_index import NumpyIndex, NumpyIndexConfig
@@ -22,6 +23,7 @@ def _clean_env(monkeypatch):
         "MINI_RAG_POSTGRES_TABLE",
         "MINI_RAG_POSTGRES_POOL_MIN_SIZE",
         "MINI_RAG_POSTGRES_POOL_MAX_SIZE",
+        "MINI_RAG_EMBEDDING_METRIC",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -43,6 +45,26 @@ def test_manifest_dir_defaults_to_index(monkeypatch):
     monkeypatch.delenv("MINI_RAG_MANIFEST_DIR", raising=False)
 
     assert ManifestConfig.from_env().directory == Path("index")
+
+
+def test_numpy_metric_defaults_to_cosine_and_reads_the_environment(monkeypatch):
+    assert NumpyIndexConfig.from_env().metric is SimilarityMetric.COSINE
+
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_METRIC", " Cosine ")
+
+    assert NumpyIndexConfig.from_env().metric is SimilarityMetric.COSINE
+
+
+def test_numpy_rejects_an_unsupported_metric(monkeypatch):
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_METRIC", "dot")
+
+    with pytest.raises(ValueError) as error:
+        NumpyIndexConfig.from_env()
+
+    message = str(error.value)
+    assert "MINI_RAG_EMBEDDING_METRIC" in message
+    assert "cosine" in message
+    assert "dot" in message
 
 
 def test_manifest_dir_is_independent_of_numpy(monkeypatch, tmp_path: Path):
@@ -87,6 +109,33 @@ def test_qdrant_rejects_url_and_path_together(tmp_path: Path):
         QdrantIndexConfig(path=tmp_path, url="http://localhost:6333")
 
 
+def test_qdrant_metric_defaults_to_cosine_and_reads_the_environment(monkeypatch, tmp_path: Path):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
+
+    monkeypatch.setenv("MINI_RAG_QDRANT_PATH", str(tmp_path / "qdrant"))
+    assert QdrantIndexConfig.from_env().metric is SimilarityMetric.COSINE
+
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_METRIC", "cosine")
+    assert QdrantIndexConfig.from_env().metric is SimilarityMetric.COSINE
+
+
+def test_qdrant_rejects_an_unsupported_metric(monkeypatch, tmp_path: Path):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
+
+    monkeypatch.setenv("MINI_RAG_QDRANT_PATH", str(tmp_path / "qdrant"))
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_METRIC", "dot")
+
+    with pytest.raises(ValueError) as error:
+        QdrantIndexConfig.from_env()
+
+    message = str(error.value)
+    assert "MINI_RAG_EMBEDDING_METRIC" in message
+    assert "cosine" in message
+    assert "dot" in message
+
+
 def test_builds_numpy(monkeypatch, tmp_path: Path):
     monkeypatch.setenv("MINI_RAG_INDEX_DIR", str(tmp_path / "index"))
 
@@ -123,6 +172,31 @@ def test_postgres_defaults(monkeypatch):
     assert config.table == "mini_rag_chunks"
     assert config.pool_min_size == 1
     assert config.pool_max_size == 10
+    assert config.metric is SimilarityMetric.COSINE
+
+
+def test_postgres_metric_reads_the_environment(monkeypatch):
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_METRIC", "cosine")
+
+    assert PostgresVectorStoreConfig.from_env().metric is SimilarityMetric.COSINE
+
+
+def test_postgres_rejects_an_unsupported_metric(monkeypatch):
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    monkeypatch.setenv("MINI_RAG_EMBEDDING_METRIC", "dot")
+
+    with pytest.raises(ValueError) as error:
+        PostgresVectorStoreConfig.from_env()
+
+    message = str(error.value)
+    assert "MINI_RAG_EMBEDDING_METRIC" in message
+    assert "cosine" in message
+    assert "dot" in message
 
 
 def test_reads_postgres_from_the_environment(monkeypatch):

@@ -9,6 +9,7 @@ from mini_rag.domain.models import (
     EmbeddingInput,
     MediaRef,
     RetrievedChunk,
+    SimilarityMetric,
 )
 
 
@@ -188,6 +189,20 @@ def test_embedding_identity_records_capabilities():
 
     assert identity.modalities == ("text",)
     assert identity.input_schema == "parts-v1"
+    assert identity.metric is SimilarityMetric.COSINE
+
+
+def test_similarity_metric_parse_normalizes_the_value():
+    assert SimilarityMetric.parse("  COSINE ") is SimilarityMetric.COSINE
+
+
+def test_similarity_metric_parse_rejects_an_unsupported_value():
+    with pytest.raises(ValueError) as error:
+        SimilarityMetric.parse("dot")
+
+    message = str(error.value)
+    assert "dot" in message
+    assert "cosine" in message
 
 
 def test_embedding_identity_rejects_empty_modalities():

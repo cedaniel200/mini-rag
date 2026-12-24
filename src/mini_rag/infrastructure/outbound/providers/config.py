@@ -12,6 +12,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from mini_rag.domain.models import SimilarityMetric
 from mini_rag.infrastructure.outbound.providers.registry import (
     get_chat_profile,
     get_embedding_profile,
@@ -112,6 +113,7 @@ class EmbeddingConfig:
     model: str
     retry: RetryConfig = field(default_factory=RetryConfig)
     batch_size: int = DEFAULT_EMBEDDING_BATCH_SIZE
+    metric: SimilarityMetric = SimilarityMetric.COSINE
 
     def __post_init__(self) -> None:
         if self.batch_size < 1:
@@ -120,6 +122,7 @@ class EmbeddingConfig:
     @classmethod
     def from_env(cls) -> EmbeddingConfig:
         provider = get_embedding_profile(_env("MINI_RAG_EMBEDDING_PROVIDER", DEFAULT_PROVIDER))
+        metric = _embedding_metric_from_env()
         api_key = _api_key("MINI_RAG_EMBEDDING_API_KEY")
         if not api_key:
             raise ValueError(
@@ -133,7 +136,18 @@ class EmbeddingConfig:
             model=_env("MINI_RAG_EMBEDDING_MODEL", provider.default_model),
             retry=RetryConfig.from_env(),
             batch_size=_env_int("MINI_RAG_EMBEDDING_BATCH_SIZE", DEFAULT_EMBEDDING_BATCH_SIZE),
+            metric=metric,
         )
+
+
+def _embedding_metric_from_env() -> SimilarityMetric:
+    raw = os.getenv("MINI_RAG_EMBEDDING_METRIC")
+    if raw is None or not raw.strip():
+        return SimilarityMetric.COSINE
+    try:
+        return SimilarityMetric.parse(raw)
+    except ValueError as error:
+        raise ValueError(f"MINI_RAG_EMBEDDING_METRIC no es válida: {error}") from None
 
 
 def _api_key(specific_env: str) -> str:

@@ -73,8 +73,8 @@ sobrescribe:
 - **Chat**: `MINI_RAG_CHAT_PROVIDER`, `MINI_RAG_CHAT_API_KEY`,
   `MINI_RAG_CHAT_MODEL` y `MINI_RAG_CHAT_BASE_URL`.
 - **Embeddings**: `MINI_RAG_EMBEDDING_PROVIDER`,
-  `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` y
-  `MINI_RAG_EMBEDDING_BASE_URL`.
+  `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL`,
+  `MINI_RAG_EMBEDDING_BASE_URL` y `MINI_RAG_EMBEDDING_METRIC`.
 
 El perfil solo aporta los valores por defecto: estas variables los sobrescriben.
 
@@ -166,6 +166,22 @@ colección real con el nombre lógico (instalaciones anteriores a los alias), se
 migra en el siguiente `replace` eliminándola justo antes de crear el alias. En
 modo local, las operaciones del índice se serializan con un lock de proceso
 único para poder compartir el cliente entre hilos.
+
+### Métrica de similitud
+
+`MINI_RAG_EMBEDDING_METRIC` (por defecto `cosine`) elige la métrica con la que
+se comparan los vectores; por ahora la única soportada es `cosine`. La misma
+variable alimenta la identidad de embeddings del manifiesto y la configuración
+de cualquier índice, y cambiarla invalida el manifiesto y obliga a reingestar.
+
+El contrato de `score` en los fragmentos recuperados y en las citas es «mayor es
+mejor». Con `cosine` es la similitud de coseno. La escala depende de la métrica
+y las puntuaciones no son comparables entre métricas.
+
+Para añadir otra métrica hay que ampliar `SimilarityMetric` en el dominio y
+mapearla en cada adaptador de índice que se use: en Qdrant a `Distance`, en
+PostgreSQL a su opclass HNSW, operador y expresión de score, y en NumPy al
+cálculo de la búsqueda. La aplicación, el HTTP y la ingesta no cambian.
 
 Para usar **PostgreSQL con `pgvector`**:
 
@@ -355,7 +371,8 @@ Respuesta (`200`, `application/json`):
 
 - `page` es `null` salvo en PDF (número de página); `media` es una lista de
   `{"kind", "mime_type", "digest", "name"}`.
-- `score` es la similitud de coseno redondeada a 6 decimales.
+- `score` sigue el contrato «mayor es mejor» y, con la métrica por defecto
+  `cosine`, es la similitud de coseno redondeada a 6 decimales.
 - Pregunta vacía (`""`): `422` (validación); solo espacios: `400` con
   `{"detail": "la pregunta no puede estar vacía"}`.
 - Sin autorización o con clave incorrecta: `401` con `WWW-Authenticate: Bearer`
@@ -472,7 +489,8 @@ Salida de `trace`:
 ```
 
 - `schema` versiona el contrato: un cambio de forma no rompe el eval en silencio.
-- `score` es la similitud de coseno, no un porcentaje.
+- `score` es la similitud de coseno (mayor es mejor; no comparable entre
+  métricas), no un porcentaje.
 - Los errores van a `stderr` y el código de salida es `1`.
 - La traza se guarda redirigiendo a `traces/`, que no se versiona.
 
@@ -579,10 +597,10 @@ puede conservar o borrar aparte según el fork.
 - **El índice está atado al documento, al modelo y al pipeline de ingesta**: el
   manifiesto (`index/manifest.json`) lleva `schema_version` y guarda
   `documents` (origen y hash de cada documento), `embedding` (proveedor, modelo,
-  dimensión, modalidades y esquema de entrada) y `ingestion_pipeline` (pasos de
-  ingesta; hoy la huella del chunker). Si cambia el documento, la configuración
-  de embeddings, el pipeline de ingesta o el esquema, `ingest` reindexa y `ask`
-  lo detecta antes de responder.
+  dimensión, modalidades, esquema de entrada y métrica) y
+  `ingestion_pipeline` (pasos de ingesta; hoy la huella del chunker). Si cambia
+  el documento, la configuración de embeddings, el pipeline de ingesta o el
+  esquema, `ingest` reindexa y `ask` lo detecta antes de responder.
 - **Embeddings por rol y con capacidad**: `Embedder` separa `embed_documents` y
   `embed_query`, y recibe `EmbeddingInput` (partes de texto o media). El perfil
   declara `modalities` y el manifiesto guarda `input_schema` (`parts-v1`). El

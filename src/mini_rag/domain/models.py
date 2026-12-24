@@ -9,19 +9,39 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 _EMPTY = "no puede estar vacío"
 EMBEDDING_INPUT_SCHEMA = "parts-v1"
 
 
+class SimilarityMetric(StrEnum):
+    """Métrica con la que se compara la similitud entre vectores."""
+
+    COSINE = "cosine"
+
+    @classmethod
+    def parse(cls, value: str) -> SimilarityMetric:
+        """Normaliza y valida una métrica; lista las soportadas si no lo es."""
+        normalized = value.strip().lower()
+        try:
+            return cls(normalized)
+        except ValueError:
+            supported = ", ".join(item.value for item in cls)
+            raise ValueError(
+                f"métrica de similitud no soportada: {value!r}; soportadas: {supported}"
+            ) from None
+
+
 @dataclass(frozen=True, slots=True)
 class EmbeddingIdentity:
-    """Proveedor, modelo y capacidades del espacio de embeddings."""
+    """Proveedor, modelo, capacidades y métrica del espacio de embeddings."""
 
     provider: str
     model: str
     modalities: tuple[str, ...] = ("text",)
     input_schema: str = EMBEDDING_INPUT_SCHEMA
+    metric: SimilarityMetric = SimilarityMetric.COSINE
 
     def __post_init__(self) -> None:
         if not self.provider.strip():
@@ -208,7 +228,12 @@ class EmbeddingInput:
 
 @dataclass(frozen=True, slots=True)
 class RetrievedChunk:
-    """Un fragmento devuelto por el índice, con su puntuación."""
+    """Un fragmento devuelto por el índice, con su puntuación.
+
+    ``score`` sigue el contrato «mayor es mejor». Con la métrica ``cosine``
+    es la similitud de coseno. La escala depende de la métrica y las
+    puntuaciones no son comparables entre métricas.
+    """
 
     chunk: Chunk
     score: float
