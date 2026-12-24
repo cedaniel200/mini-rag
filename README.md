@@ -50,10 +50,11 @@ variables disponibles.
 
 ## Proveedores
 
-El chat admite APIs compatibles con OpenAI (NVIDIA) y proveedores nativos como
-Anthropic; los embeddings usan APIs compatibles con OpenAI (NVIDIA). Chat y
-embeddings se configuran por separado, así que pueden usar proveedores, claves,
-URLs y modelos distintos.
+Los modelos se configuran por capacidad y por proveedor. Proveedores registrados:
+
+- **`nvidia`**: compatible con OpenAI; chat y embeddings (perfil por defecto).
+- **`gemini`**: compatible con OpenAI; chat y embeddings.
+- **`anthropic`**: nativo; solo chat (no ofrece embeddings).
 
 Para empezar basta con `MINI_RAG_API_KEY`: el perfil por defecto es `nvidia`
 (URL base y modelos salen de ahí). Si alguno usa otro proveedor o clave, se
@@ -67,7 +68,18 @@ sobrescribe:
 
 El perfil solo aporta los valores por defecto: estas variables los sobrescriben.
 
-Ejemplo de chat con Anthropic y embeddings con NVIDIA (Anthropic no ofrece
+Ejemplo con Gemini (compatible OpenAI, chat y embeddings):
+
+```bash
+MINI_RAG_CHAT_PROVIDER=gemini
+MINI_RAG_CHAT_API_KEY=...
+MINI_RAG_CHAT_MODEL=gemini-3.8-flash
+MINI_RAG_EMBEDDING_PROVIDER=gemini
+MINI_RAG_EMBEDDING_API_KEY=...
+MINI_RAG_EMBEDDING_MODEL=gemini-embedding-2-preview
+```
+
+Ejemplo con Anthropic en chat y NVIDIA en embeddings (Anthropic no ofrece
 embeddings):
 
 ```bash
@@ -78,17 +90,22 @@ MINI_RAG_EMBEDDING_PROVIDER=nvidia
 MINI_RAG_EMBEDDING_API_KEY=...
 ```
 
-Cada proveedor vive en su módulo en `infrastructure/outbound/providers/`
-(`nvidia.py` compatible con OpenAI; `anthropic.py`, chat nativo) con sus
-perfiles (`CHAT_PROFILE` y/o `EMBEDDING_PROFILE`) y sus
-constructores `build_chat` / `build_embedder`; `registry.py` los carga de forma
-diferida. Agregar un proveedor es crear su módulo y añadir su entrada al
-registro; quitarlo es borrar ambos. Un proveedor puede ofrecer solo una
-capacidad (chat o embeddings); los compatibles con OpenAI reutilizan
-`openai_compatible.py` y uno con API propia implementa su adaptador. Si un
-proveedor necesita variables de entorno propias (región, deployment…), las lee y
-valida en su propio módulo. Si quitas el proveedor por defecto, cambia
-`DEFAULT_PROVIDER` en `providers/config.py`.
+### Agregar un proveedor
+
+Cada proveedor vive en su módulo en `infrastructure/outbound/providers/`.
+Agregar uno es crear su módulo y añadir su entrada en `registry.py`; quitarlo es
+borrar ambos. Si necesita variables de entorno propias (región, deployment…),
+las lee y valida en su propio módulo. Un proveedor puede ofrecer solo una
+capacidad (chat o embeddings).
+
+- **Compatible con OpenAI**: solo perfil(es) (`CHAT_PROFILE` y/o
+  `EMBEDDING_PROFILE`) y `build_chat`/`build_embedder` reutilizando
+  `openai_compatible.py` (como `nvidia.py` o `gemini.py`).
+- **API propia (no compatible con OpenAI)**: perfil(es) + un **adaptador** que
+  implemente `LanguageModel` y/o `Embedder` (como `anthropic.py`).
+
+Si quitas el proveedor por defecto, cambia `DEFAULT_PROVIDER` en
+`providers/config.py`.
 
 ## Vector store
 
