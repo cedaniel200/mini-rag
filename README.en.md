@@ -56,6 +56,16 @@ Models are configured per capability and per provider. Registered providers:
 - **`gemini`**: OpenAI-compatible; chat and embeddings.
 - **`anthropic`**: native; chat only (no embeddings).
 
+Default models:
+
+| Provider | Chat | Embeddings |
+|---|---|---|
+| `nvidia` | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `nvidia/nemotron-3.5-embed-8b` |
+| `gemini` | `gemini-3.8-flash` | `gemini-embedding-2-preview` |
+| `anthropic` | `claude-sonnet-5-5` | — (no embeddings) |
+
+They are overridden with `MINI_RAG_CHAT_MODEL` and `MINI_RAG_EMBEDDING_MODEL`.
+
 To get started you only need `MINI_RAG_API_KEY`: the default profile is `nvidia`
 (base URL and models come from it). If either side uses another provider or
 key, override it:
@@ -507,6 +517,9 @@ Tests cover the domain, the retrieval, the ingestion, the use case and the
 client with a simulated HTTP session. **Evaluating the quality of the model
 answers is still pending**: today the app is tested for working, not for
 answering well.
+
+For the PostgreSQL integration tests, export `MINI_RAG_TEST_POSTGRES_URL` (in CI
+it is set with the `pgvector` service).
 
 ## Practice
 

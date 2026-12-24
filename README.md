@@ -56,6 +56,16 @@ Los modelos se configuran por capacidad y por proveedor. Proveedores registrados
 - **`gemini`**: compatible con OpenAI; chat y embeddings.
 - **`anthropic`**: nativo; solo chat (no ofrece embeddings).
 
+Modelos por defecto:
+
+| Proveedor | Chat | Embeddings |
+|---|---|---|
+| `nvidia` | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `nvidia/nemotron-3.5-embed-8b` |
+| `gemini` | `gemini-3.8-flash` | `gemini-embedding-2-preview` |
+| `anthropic` | `claude-sonnet-5-5` | — (no ofrece) |
+
+Se sobrescriben con `MINI_RAG_CHAT_MODEL` y `MINI_RAG_EMBEDDING_MODEL`.
+
 Para empezar basta con `MINI_RAG_API_KEY`: el perfil por defecto es `nvidia`
 (URL base y modelos salen de ahí). Si alguno usa otro proveedor o clave, se
 sobrescribe:
@@ -508,6 +518,9 @@ Las pruebas cubren el dominio, la recuperación, la ingesta, el caso de uso y el
 cliente con una sesión HTTP simulada. **La evaluación de la calidad de las
 respuestas del modelo queda pendiente**: hoy se prueba que la app funciona, no
 que responda bien.
+
+Para las pruebas de integración de PostgreSQL, exporta
+`MINI_RAG_TEST_POSTGRES_URL` (en CI se define con el servicio `pgvector`).
 
 ## Práctica
 
