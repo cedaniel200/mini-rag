@@ -80,6 +80,36 @@ def test_digest_is_stable_and_changes_with_the_content(tmp_path: Path):
     assert extractor.digest() != first
 
 
+def test_digest_reuses_the_cached_value_until_the_file_changes(tmp_path: Path, monkeypatch):
+    document = tmp_path / "documento.md"
+    document.write_text("## Uno\nTexto uno.\n", encoding="utf-8")
+    reads = 0
+    original = Path.read_bytes
+
+    def counting_read_bytes(self):
+        nonlocal reads
+        reads += 1
+        return original(self)
+
+    monkeypatch.setattr(Path, "read_bytes", counting_read_bytes)
+    extractor = MarkdownFileExtractor(document)
+
+    first = extractor.digest()
+    assert extractor.digest() == first
+    assert reads == 1
+
+    document.write_text("## Uno\nTexto distinto.\n\n## Dos\nTexto dos.\n", encoding="utf-8")
+    changed = extractor.digest()
+
+    assert changed != first
+    assert reads == 2
+
+
+def test_digest_fails_when_the_file_does_not_exist(tmp_path: Path):
+    with pytest.raises(FileNotFoundError):
+        MarkdownFileExtractor(tmp_path / "no-existe.md").digest()
+
+
 def test_text_extractor_splits_paragraphs(tmp_path: Path):
     document = tmp_path / "notas.txt"
     document.write_text("Primero.\n\nSegundo.\n", encoding="utf-8")

@@ -34,6 +34,7 @@ def test_persists_in_local_mode(tmp_path: Path):
 def test_local_index_can_be_shared_between_threads(tmp_path: Path):
     folder = tmp_path / "qdrant"
     index = create_index(QdrantIndexConfig(path=folder, collection="threads"))
+    index.ping()
     initial = Chunk.from_text(source="doc.md", section="Inicio", text="Texto inicial.")
     index.replace([initial], [[1.0, 0.0]])
     barrier = threading.Barrier(2)

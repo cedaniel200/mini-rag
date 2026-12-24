@@ -32,6 +32,12 @@ class AskRuntime:
     freshness: EnsureIndexFresh
     index: ChunkIndex | None = field(default=None, repr=False)
 
+    def check_ready(self) -> None:
+        """Comprueba frescura y que el índice responde a la dependencia."""
+        self.freshness()
+        if self.index is not None:
+            self.index.ping()
+
     def close(self) -> None:
         """Libera los recursos del índice compartido."""
         if self.index is not None:

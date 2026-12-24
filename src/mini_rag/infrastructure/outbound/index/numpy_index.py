@@ -98,6 +98,17 @@ class NumpyIndex:
         best = np.argsort(scores)[::-1][:limit]
         return [RetrievedChunk(chunk=chunks[i], score=float(scores[i])) for i in best]
 
+    def ping(self) -> None:
+        """Comprueba que el índice en disco existe y se puede cargar."""
+        if self._path is None:
+            return
+        with self._lock:
+            signature = _file_signature(self._path)
+            if signature is None:
+                raise ValueError("el índice numpy no está disponible")
+            if signature != self._signature:
+                self._load()
+
     def close(self) -> None:
         """Sin recursos externos que liberar: el índice vive en memoria o en disco."""
         return

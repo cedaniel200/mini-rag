@@ -49,6 +49,9 @@ class FakeIndex:
     def search(self, vector, limit):
         return []
 
+    def ping(self):
+        return
+
     def close(self):
         return
 

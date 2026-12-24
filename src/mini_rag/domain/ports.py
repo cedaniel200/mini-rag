@@ -64,6 +64,10 @@ class ChunkIndex(Protocol):
         """Devuelve como máximo ``limit`` fragmentos, el mejor primero."""
         ...
 
+    def ping(self) -> None:
+        """Comprueba que el índice responde, para readiness."""
+        ...
+
     def close(self) -> None:
         """Libera conexiones y recursos del índice."""
         ...
