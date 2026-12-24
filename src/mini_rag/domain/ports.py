@@ -7,7 +7,7 @@ sin tocar el caso de uso.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Protocol
 
 from mini_rag.domain.models import Block, Chunk, EmbeddingInput, IndexRecord, RetrievedChunk
@@ -81,5 +81,9 @@ class LanguageModel(Protocol):
     """Genera la respuesta final a partir de un prompt."""
 
     def complete(self, prompt: str) -> str:
-        """Devuelve la salida del modelo para el prompt dado."""
+        """Devuelve la salida completa del modelo para el prompt dado."""
+        ...
+
+    def stream(self, prompt: str) -> Iterator[str]:
+        """Devuelve la salida del modelo en fragmentos de texto, en orden."""
         ...

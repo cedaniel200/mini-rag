@@ -21,6 +21,12 @@ class FakeModel:
         self.prompts.append(prompt)
         return "Hola. La miel tiene 18 % de agua. Hasta luego."
 
+    def stream(self, prompt):
+        self.prompts.append(prompt)
+        yield "Hola. "
+        yield "La miel tiene 18 % de agua. "
+        yield "Hasta luego."
+
 
 def _build(top_k: int = 1) -> tuple[AskQuestion, FakeModel]:
     index = NumpyIndex()
@@ -105,3 +111,31 @@ def test_rejects_an_empty_question():
 
     with pytest.raises(ValueError):
         app("   ")
+
+
+def test_stream_returns_the_citations_and_the_model_chunks():
+    app, model = _build()
+
+    citations, chunks = app.stream("¿Cuánta agua tiene la miel?")
+
+    assert "".join(chunks) == "Hola. La miel tiene 18 % de agua. Hasta luego."
+    assert citations[0].section == "Composición"
+    assert "La miel tiene 18 % de agua." in model.prompts[0]
+
+
+def test_stream_without_chunks_returns_no_answer():
+    model = FakeModel()
+    app = AskQuestion(index=NumpyIndex(), embedder=FakeEmbedder(), model=model)
+
+    citations, chunks = app.stream("¿Cuánta agua tiene la miel?")
+
+    assert citations == ()
+    assert list(chunks) == ["No aparece en el documento."]
+    assert model.prompts == []
+
+
+def test_stream_rejects_an_empty_question():
+    app, _ = _build()
+
+    with pytest.raises(ValueError):
+        app.stream("   ")
