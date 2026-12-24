@@ -49,6 +49,9 @@ class FakeIndex:
     def search(self, vector, limit):
         return []
 
+    def close(self):
+        return
+
 
 class FakeManifest:
     def __init__(self, record=None):

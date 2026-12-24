@@ -1,10 +1,12 @@
 import json
+from contextlib import contextmanager
 
 import pytest
 
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
+from mini_rag.domain.errors import StaleIndexError  # noqa: E402
 from mini_rag.domain.models import Answer, Citation, MediaRef  # noqa: E402
 from mini_rag.infrastructure.inbound.http.app import create_app  # noqa: E402
 
@@ -38,9 +40,27 @@ class FakeAsk:
         return (_citation(),), iter(["Hola. ", "18 %. ", "Hasta luego."])
 
 
-def _client(ask=None) -> tuple[TestClient, FakeAsk]:
-    fake = ask or FakeAsk()
-    return TestClient(create_app(ask_factory=lambda: fake)), fake
+class FakeRuntime:
+    def __init__(self, ask=None):
+        self.ask = ask or FakeAsk()
+        self.freshness_calls = 0
+        self.stale_error = None
+        self.closed = False
+
+    def freshness(self):
+        self.freshness_calls += 1
+        if self.stale_error is not None:
+            raise self.stale_error
+
+    def close(self):
+        self.closed = True
+
+
+@contextmanager
+def _client(runtime=None):
+    fake = runtime or FakeRuntime()
+    with TestClient(create_app(runtime_factory=lambda: fake)) as client:
+        yield client, fake
 
 
 def _parse_sse(text: str) -> list[tuple[str, object]]:
@@ -58,18 +78,16 @@ def _parse_sse(text: str) -> list[tuple[str, object]]:
 
 
 def test_health():
-    client, _ = _client()
-
-    response = client.get("/health")
+    with _client() as (client, _):
+        response = client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
 def test_ask_returns_the_answer_and_citations():
-    client, fake = _client()
-
-    response = client.post("/ask", json={"question": "¿Cuánta agua tiene la miel?"})
+    with _client() as (client, fake):
+        response = client.post("/ask", json={"question": "¿Cuánta agua tiene la miel?"})
 
     assert response.status_code == 200
     payload = response.json()
@@ -85,29 +103,84 @@ def test_ask_returns_the_answer_and_citations():
         {"kind": "image", "mime_type": "image/png", "digest": "abc", "name": "foto.png"}
     ]
     assert citation["score"] == 0.9
-    assert fake.questions == ["¿Cuánta agua tiene la miel?"]
+    assert fake.ask.questions == ["¿Cuánta agua tiene la miel?"]
+    assert fake.freshness_calls == 1
 
 
 def test_ask_rejects_an_empty_question():
-    client, _ = _client()
-
-    response = client.post("/ask", json={"question": ""})
+    with _client() as (client, fake):
+        response = client.post("/ask", json={"question": ""})
 
     assert response.status_code == 422
+    assert fake.freshness_calls == 0
 
 
 def test_ask_rejects_a_blank_question():
-    client, _ = _client()
-
-    response = client.post("/ask", json={"question": "   "})
+    with _client() as (client, fake):
+        response = client.post("/ask", json={"question": "   "})
 
     assert response.status_code == 400
+    assert response.json() == {"detail": "la pregunta no puede estar vacía"}
+    assert fake.freshness_calls == 0
+
+
+def test_ask_returns_conflict_when_the_index_is_stale():
+    fake = FakeRuntime()
+    fake.stale_error = StaleIndexError("el índice no corresponde a los documentos configurados")
+    with _client(fake) as (client, _):
+        response = client.post("/ask", json={"question": "¿Cuánta agua tiene la miel?"})
+
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert detail.startswith("el índice no corresponde")
+    assert "mini-rag-ingest" in detail
+    assert fake.ask.questions == []
+
+
+def test_chat_returns_conflict_as_json_before_the_stream():
+    fake = FakeRuntime()
+    fake.stale_error = StaleIndexError("el índice no corresponde a los documentos configurados")
+    with _client(fake) as (client, _):
+        response = client.post("/chat", json={"question": "¿Cuánta agua tiene la miel?"})
+
+    assert response.status_code == 409
+    assert response.headers["content-type"].startswith("application/json")
+    assert "mini-rag-ingest" in response.json()["detail"]
+    assert "event:" not in response.text
+    assert fake.ask.questions == []
+
+
+def test_runtime_is_built_once_and_closed_on_shutdown():
+    builds = 0
+    runtime = FakeRuntime()
+
+    def factory():
+        nonlocal builds
+        builds += 1
+        return runtime
+
+    with TestClient(create_app(runtime_factory=factory)) as client:
+        assert client.get("/health").status_code == 200
+        assert client.post("/ask", json={"question": "uno"}).status_code == 200
+        assert client.post("/ask", json={"question": "dos"}).status_code == 200
+        assert builds == 1
+        assert runtime.closed is False
+
+    assert runtime.closed is True
+
+
+def test_startup_fails_when_the_runtime_cannot_be_built():
+    def factory():
+        raise ValueError("MINI_RAG_API_KEY no está definida")
+
+    with pytest.raises(ValueError, match="MINI_RAG_API_KEY"):
+        with TestClient(create_app(runtime_factory=factory)):
+            pass
 
 
 def test_chat_streams_citations_tokens_and_done():
-    client, _ = _client()
-
-    response = client.post("/chat", json={"question": "¿Cuánta agua tiene la miel?"})
+    with _client() as (client, fake):
+        response = client.post("/chat", json={"question": "¿Cuánta agua tiene la miel?"})
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
@@ -120,6 +193,8 @@ def test_chat_streams_citations_tokens_and_done():
         "Hasta luego.",
     ]
     assert events[-1][0] == "done"
+    assert fake.ask.questions == ["¿Cuánta agua tiene la miel?"]
+    assert fake.freshness_calls == 1
 
 
 def test_chat_reports_an_error_after_starting():
@@ -131,9 +206,8 @@ def test_chat_reports_an_error_after_starting():
 
             return (), tokens()
 
-    client, _ = _client(FailingAsk())
-
-    response = client.post("/chat", json={"question": "pregunta"})
+    with _client(FakeRuntime(FailingAsk())) as (client, _):
+        response = client.post("/chat", json={"question": "pregunta"})
 
     events = _parse_sse(response.text)
     assert events[-1][0] == "error"
@@ -141,8 +215,17 @@ def test_chat_reports_an_error_after_starting():
 
 
 def test_chat_rejects_an_empty_question():
-    client, _ = _client()
-
-    response = client.post("/chat", json={"question": ""})
+    with _client() as (client, fake):
+        response = client.post("/chat", json={"question": ""})
 
     assert response.status_code == 422
+    assert fake.freshness_calls == 0
+
+
+def test_chat_rejects_a_blank_question():
+    with _client() as (client, fake):
+        response = client.post("/chat", json={"question": "   "})
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "la pregunta no puede estar vacía"}
+    assert fake.freshness_calls == 0

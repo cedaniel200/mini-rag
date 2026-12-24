@@ -24,7 +24,7 @@ qdrant = [
 ]
 postgres = [
     "pgvector>=0.5.1",
-    "psycopg[binary]>=3.3.10",
+    "psycopg[binary,pool]>=3.3.10",
 ]
 http = [
     "fastapi>=0.168.4",

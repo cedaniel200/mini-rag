@@ -20,6 +20,8 @@ def _clean_env(monkeypatch):
         "MINI_RAG_QDRANT_COLLECTION",
         "MINI_RAG_POSTGRES_URL",
         "MINI_RAG_POSTGRES_TABLE",
+        "MINI_RAG_POSTGRES_POOL_MIN_SIZE",
+        "MINI_RAG_POSTGRES_POOL_MAX_SIZE",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -119,6 +121,8 @@ def test_postgres_defaults(monkeypatch):
 
     assert config.url is None
     assert config.table == "mini_rag_chunks"
+    assert config.pool_min_size == 1
+    assert config.pool_max_size == 10
 
 
 def test_reads_postgres_from_the_environment(monkeypatch):
@@ -137,6 +141,32 @@ def test_reads_postgres_from_the_environment(monkeypatch):
     assert pg_config.table == "chunks"
     assert store_config.fingerprint().startswith("postgres:chunks:")
     assert "secret" not in store_config.fingerprint()
+
+
+def test_reads_postgres_pool_from_the_environment(monkeypatch):
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    monkeypatch.setenv("MINI_RAG_POSTGRES_POOL_MIN_SIZE", "2")
+    monkeypatch.setenv("MINI_RAG_POSTGRES_POOL_MAX_SIZE", "5")
+
+    config = PostgresVectorStoreConfig.from_env()
+
+    assert config.pool_min_size == 2
+    assert config.pool_max_size == 5
+
+
+def test_postgres_rejects_an_invalid_pool_size(monkeypatch):
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    with pytest.raises(ValueError):
+        PostgresVectorStoreConfig(pool_min_size=0)
+    with pytest.raises(ValueError):
+        PostgresVectorStoreConfig(pool_min_size=5, pool_max_size=2)
+    monkeypatch.setenv("MINI_RAG_POSTGRES_POOL_MIN_SIZE", "dos")
+    with pytest.raises(ValueError, match="MINI_RAG_POSTGRES_POOL_MIN_SIZE"):
+        PostgresVectorStoreConfig.from_env()
 
 
 def test_postgres_rejects_an_invalid_table_name():
