@@ -23,6 +23,9 @@ def _clean_env(monkeypatch):
         "MINI_RAG_POSTGRES_TABLE",
         "MINI_RAG_POSTGRES_POOL_MIN_SIZE",
         "MINI_RAG_POSTGRES_POOL_MAX_SIZE",
+        "MINI_RAG_POSTGRES_HNSW_M",
+        "MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION",
+        "MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS",
         "MINI_RAG_EMBEDDING_METRIC",
     ):
         monkeypatch.delenv(name, raising=False)
@@ -173,6 +176,9 @@ def test_postgres_defaults(monkeypatch):
     assert config.pool_min_size == 1
     assert config.pool_max_size == 10
     assert config.metric is SimilarityMetric.COSINE
+    assert config.hnsw_m == 16
+    assert config.hnsw_ef_construction == 64
+    assert config.lock_timeout_ms == 5000
 
 
 def test_postgres_metric_reads_the_environment(monkeypatch):
@@ -228,6 +234,86 @@ def test_reads_postgres_pool_from_the_environment(monkeypatch):
 
     assert config.pool_min_size == 2
     assert config.pool_max_size == 5
+
+
+def test_reads_postgres_hnsw_and_lock_timeout_from_the_environment(monkeypatch):
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    monkeypatch.setenv("MINI_RAG_POSTGRES_HNSW_M", "32")
+    monkeypatch.setenv("MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION", "128")
+    monkeypatch.setenv("MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS", "2500")
+
+    config = PostgresVectorStoreConfig.from_env()
+
+    assert config.hnsw_m == 32
+    assert config.hnsw_ef_construction == 128
+    assert config.lock_timeout_ms == 2500
+
+
+def test_postgres_accepts_zero_lock_timeout(monkeypatch):
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    monkeypatch.setenv("MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS", "0")
+
+    assert PostgresVectorStoreConfig.from_env().lock_timeout_ms == 0
+
+
+def test_postgres_rejects_an_out_of_range_hnsw_m():
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    for value in (2 - 1, 100 + 1):
+        with pytest.raises(ValueError, match="MINI_RAG_POSTGRES_HNSW_M"):
+            PostgresVectorStoreConfig(hnsw_m=value)
+
+
+def test_postgres_rejects_an_out_of_range_hnsw_ef_construction():
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    for value in (4 - 1, 1000 + 1):
+        with pytest.raises(ValueError, match="MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION"):
+            PostgresVectorStoreConfig(hnsw_ef_construction=value)
+
+
+def test_postgres_rejects_hnsw_ef_construction_below_twice_m():
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    with pytest.raises(ValueError) as error:
+        PostgresVectorStoreConfig(hnsw_m=40, hnsw_ef_construction=79)
+
+    message = str(error.value)
+    assert "MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION" in message
+    assert "2 * MINI_RAG_POSTGRES_HNSW_M" in message
+
+
+def test_postgres_rejects_a_negative_lock_timeout():
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    with pytest.raises(ValueError, match="MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS"):
+        PostgresVectorStoreConfig(lock_timeout_ms=-1)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "MINI_RAG_POSTGRES_HNSW_M",
+        "MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION",
+        "MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS",
+    ],
+)
+def test_postgres_rejects_non_integer_hnsw_and_lock_settings(monkeypatch, name):
+    pytest.importorskip("psycopg")
+    from mini_rag.infrastructure.outbound.index.postgres_index import PostgresVectorStoreConfig
+
+    monkeypatch.setenv(name, "dos")
+
+    with pytest.raises(ValueError, match=name):
+        PostgresVectorStoreConfig.from_env()
 
 
 def test_postgres_rejects_an_invalid_pool_size(monkeypatch):

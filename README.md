@@ -195,21 +195,29 @@ MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
 # MINI_RAG_POSTGRES_TABLE=mini_rag_chunks
 # MINI_RAG_POSTGRES_POOL_MIN_SIZE=1
 # MINI_RAG_POSTGRES_POOL_MAX_SIZE=10
+# MINI_RAG_POSTGRES_HNSW_M=16
+# MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION=64
+# MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS=5000
 ```
 
 Necesita la extensión `vector` en la base de datos: el adaptador ejecuta
-`CREATE EXTENSION IF NOT EXISTS vector` y `replace` hace un swap por staging en
-una única transacción. Serializa ingestas concurrentes con un advisory lock de
-PostgreSQL, crea la tabla staging `<tabla>__new`, inserta las filas, construye
-el índice HNSW y al final sustituye la tabla y renombra el índice (un rollback
-deja intacta la tabla anterior). El índice HNSW usa `vector` con
+`CREATE EXTENSION IF NOT EXISTS vector`. `replace` serializa ingestas
+concurrentes con un advisory lock de sesión de PostgreSQL y trabaja en fases
+separadas: carga la tabla staging `<tabla>__new` con `COPY` en su propia
+transacción, construye su índice HNSW en otra y hace un swap corto en una
+tercera transacción que sustituye la tabla y renombra el índice. El swap fija
+`lock_timeout` con `MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS` (por defecto `5000`; `0`
+lo desactiva); si falla una fase antes del swap o vence el timeout, se limpia la
+tabla staging y la tabla vigente queda intacta. El índice HNSW usa `vector` con
 `vector_cosine_ops` hasta 2000 dimensiones y `halfvec` de expresión con
 `halfvec_cosine_ops` hasta 4000, usando la búsqueda la misma expresión; por
 encima de 4000 dimensiones pgvector no permite índice ANN, se registra un
-warning en `mini_rag.postgres` y se usa búsqueda exacta. Un `replace` vacío
-elimina la tabla. Usa un pool de conexiones (`psycopg_pool`) con
-`MINI_RAG_POSTGRES_POOL_MIN_SIZE` (por defecto `1`) y
-`MINI_RAG_POSTGRES_POOL_MAX_SIZE` (por defecto `10`).
+warning en `mini_rag.postgres` y se usa búsqueda exacta. Sus parámetros de
+construcción son `MINI_RAG_POSTGRES_HNSW_M` (por defecto `16`, rango `2–100`) y
+`MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION` (por defecto `64`, rango `4–1000` y
+`>= 2 * m`). Un `replace` vacío elimina la tabla y cualquier staging. Usa un
+pool de conexiones (`psycopg_pool`) con `MINI_RAG_POSTGRES_POOL_MIN_SIZE` (por
+defecto `1`) y `MINI_RAG_POSTGRES_POOL_MAX_SIZE` (por defecto `10`).
 
 Los tres implementan el puerto `ChunkIndex` (`replace` y `search`) y viven cada
 uno en su módulo (`numpy_index.py`, `qdrant_index.py`, `postgres_index.py`) con

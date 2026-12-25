@@ -194,21 +194,29 @@ MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
 # MINI_RAG_POSTGRES_TABLE=mini_rag_chunks
 # MINI_RAG_POSTGRES_POOL_MIN_SIZE=1
 # MINI_RAG_POSTGRES_POOL_MAX_SIZE=10
+# MINI_RAG_POSTGRES_HNSW_M=16
+# MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION=64
+# MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS=5000
 ```
 
 It needs the `vector` extension in the database: the adapter runs
-`CREATE EXTENSION IF NOT EXISTS vector` and `replace` performs a staging swap
-in a single transaction. It serializes concurrent ingestions with a PostgreSQL
-advisory lock, creates the staging table `<table>__new`, inserts the rows,
-builds the HNSW index, and finally replaces the table and renames the index (a
-rollback leaves the previous table intact). The HNSW index uses `vector` with
-`vector_cosine_ops` up to 2000 dimensions and an expression `halfvec` index with
-`halfvec_cosine_ops` up to 4000, with searches using the same expression; above
-4000 dimensions pgvector cannot build an ANN index, a warning is logged to
-`mini_rag.postgres`, and exact search is used. An empty `replace` drops the
-table. It uses a connection pool (`psycopg_pool`) with
-`MINI_RAG_POSTGRES_POOL_MIN_SIZE` (default `1`) and
-`MINI_RAG_POSTGRES_POOL_MAX_SIZE` (default `10`).
+`CREATE EXTENSION IF NOT EXISTS vector`. `replace` serializes concurrent
+ingestions with a PostgreSQL session advisory lock and works in separate
+phases: it loads the staging table `<table>__new` with `COPY` in its own
+transaction, builds its HNSW index in another, and performs a short swap in a
+third transaction that replaces the table and renames the index. The swap sets
+`lock_timeout` from `MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS` (default `5000`; `0`
+disables it); if any phase before the swap fails or the timeout expires, the
+staging table is cleaned up and the current table remains intact. The HNSW index
+uses `vector` with `vector_cosine_ops` up to 2000 dimensions and an expression
+`halfvec` index with `halfvec_cosine_ops` up to 4000, with searches using the
+same expression; above 4000 dimensions pgvector cannot build an ANN index, a
+warning is logged to `mini_rag.postgres`, and exact search is used. Its build
+parameters are `MINI_RAG_POSTGRES_HNSW_M` (default `16`, range `2–100`) and
+`MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION` (default `64`, range `4–1000` and
+`>= 2 * m`). An empty `replace` drops the table and any staging table. It uses
+a connection pool (`psycopg_pool`) with `MINI_RAG_POSTGRES_POOL_MIN_SIZE`
+(default `1`) and `MINI_RAG_POSTGRES_POOL_MAX_SIZE` (default `10`).
 
 All three implement the `ChunkIndex` port (`replace` and `search`) and each lives
 in its own module (`numpy_index.py`, `qdrant_index.py`, `postgres_index.py`) with

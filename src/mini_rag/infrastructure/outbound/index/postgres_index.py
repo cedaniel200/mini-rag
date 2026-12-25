@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 import re
@@ -15,7 +16,6 @@ try:
     from pgvector import Vector
     from pgvector.psycopg import register_vector
     from psycopg import sql
-    from psycopg.types.json import Jsonb
     from psycopg_pool import ConnectionPool
 except ImportError as error:
     raise ImportError(
@@ -35,6 +35,13 @@ from mini_rag.infrastructure.outbound.index.config import similarity_metric_from
 DEFAULT_POSTGRES_TABLE = "mini_rag_chunks"
 DEFAULT_POOL_MIN_SIZE = 1
 DEFAULT_POOL_MAX_SIZE = 10
+DEFAULT_HNSW_M = 16
+DEFAULT_HNSW_EF_CONSTRUCTION = 64
+DEFAULT_LOCK_TIMEOUT_MS = 5000
+MIN_HNSW_M = 2
+MAX_HNSW_M = 100
+MIN_HNSW_EF_CONSTRUCTION = 4
+MAX_HNSW_EF_CONSTRUCTION = 1000
 MAX_VECTOR_HNSW_DIMENSION = 2000
 MAX_HALFVEC_HNSW_DIMENSION = 4000
 _MAX_IDENTIFIER_BYTES = 63
@@ -78,6 +85,9 @@ class PostgresVectorStoreConfig:
     pool_min_size: int = DEFAULT_POOL_MIN_SIZE
     pool_max_size: int = DEFAULT_POOL_MAX_SIZE
     metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC
+    hnsw_m: int = DEFAULT_HNSW_M
+    hnsw_ef_construction: int = DEFAULT_HNSW_EF_CONSTRUCTION
+    lock_timeout_ms: int = DEFAULT_LOCK_TIMEOUT_MS
 
     def __post_init__(self) -> None:
         if not _TABLE_NAME.match(self.table):
@@ -88,6 +98,7 @@ class PostgresVectorStoreConfig:
             raise ValueError(
                 "el tamaño máximo del pool de PostgreSQL no puede ser menor que el mínimo"
             )
+        _validate_postgres_settings(self.hnsw_m, self.hnsw_ef_construction, self.lock_timeout_ms)
 
     @classmethod
     def from_env(cls) -> PostgresVectorStoreConfig:
@@ -97,6 +108,11 @@ class PostgresVectorStoreConfig:
             pool_min_size=_env_int("MINI_RAG_POSTGRES_POOL_MIN_SIZE", DEFAULT_POOL_MIN_SIZE),
             pool_max_size=_env_int("MINI_RAG_POSTGRES_POOL_MAX_SIZE", DEFAULT_POOL_MAX_SIZE),
             metric=similarity_metric_from_env(),
+            hnsw_m=_env_int("MINI_RAG_POSTGRES_HNSW_M", DEFAULT_HNSW_M),
+            hnsw_ef_construction=_env_int(
+                "MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION", DEFAULT_HNSW_EF_CONSTRUCTION
+            ),
+            lock_timeout_ms=_env_int("MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS", DEFAULT_LOCK_TIMEOUT_MS),
         )
 
     def fingerprint(self) -> str:
@@ -134,7 +150,14 @@ def create_index(config: PostgresVectorStoreConfig) -> ChunkIndex:
             raise
     except psycopg.Error as error:
         raise ValueError(f"no se pudo preparar PostgreSQL: {error}") from error
-    return PostgresIndex(pool, table=config.table, metric=config.metric)
+    return PostgresIndex(
+        pool,
+        table=config.table,
+        metric=config.metric,
+        hnsw_m=config.hnsw_m,
+        hnsw_ef_construction=config.hnsw_ef_construction,
+        lock_timeout_ms=config.lock_timeout_ms,
+    )
 
 
 def _env(name: str) -> str:
@@ -151,6 +174,25 @@ def _env_int(name: str, default: int) -> int:
         raise ValueError(f"{name} debe ser un entero") from None
 
 
+def _validate_postgres_settings(
+    hnsw_m: int, hnsw_ef_construction: int, lock_timeout_ms: int
+) -> None:
+    if not MIN_HNSW_M <= hnsw_m <= MAX_HNSW_M:
+        raise ValueError(f"MINI_RAG_POSTGRES_HNSW_M debe estar entre {MIN_HNSW_M} y {MAX_HNSW_M}")
+    if not MIN_HNSW_EF_CONSTRUCTION <= hnsw_ef_construction <= MAX_HNSW_EF_CONSTRUCTION:
+        raise ValueError(
+            "MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION debe estar entre "
+            f"{MIN_HNSW_EF_CONSTRUCTION} y {MAX_HNSW_EF_CONSTRUCTION}"
+        )
+    if hnsw_ef_construction < 2 * hnsw_m:
+        raise ValueError(
+            "MINI_RAG_POSTGRES_HNSW_EF_CONSTRUCTION debe ser al menos "
+            f"2 * MINI_RAG_POSTGRES_HNSW_M ({2 * hnsw_m})"
+        )
+    if lock_timeout_ms < 0:
+        raise ValueError("MINI_RAG_POSTGRES_LOCK_TIMEOUT_MS debe ser un entero mayor o igual que 0")
+
+
 class PostgresIndex:
     """``ChunkIndex`` sobre una tabla con columna ``vector`` de pgvector."""
 
@@ -159,10 +201,17 @@ class PostgresIndex:
         pool: ConnectionPool,
         table: str = DEFAULT_POSTGRES_TABLE,
         metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC,
+        hnsw_m: int = DEFAULT_HNSW_M,
+        hnsw_ef_construction: int = DEFAULT_HNSW_EF_CONSTRUCTION,
+        lock_timeout_ms: int = DEFAULT_LOCK_TIMEOUT_MS,
     ) -> None:
         _validate_metric(metric)
+        _validate_postgres_settings(hnsw_m, hnsw_ef_construction, lock_timeout_ms)
         self._pool = pool
         self._metric = metric
+        self._hnsw_m = hnsw_m
+        self._hnsw_ef_construction = hnsw_ef_construction
+        self._lock_timeout_ms = lock_timeout_ms
         self._table_name = short_identifier(table)
         self._staging_name = short_identifier(f"{self._table_name}__new")
         self._index_name = short_identifier(f"{self._table_name}_hnsw")
@@ -177,10 +226,15 @@ class PostgresIndex:
         if len(chunk_list) != len(vector_list):
             raise ValueError("cada fragmento necesita exactamente un vector")
         if not chunk_list:
-            with self._pool.connection() as connection, connection.transaction():
+            with self._pool.connection() as connection:
                 self._acquire_replace_lock(connection)
-                connection.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self._table))
-                connection.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self._staging))
+                try:
+                    with connection.transaction():
+                        self._set_lock_timeout(connection)
+                        connection.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self._table))
+                        connection.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self._staging))
+                finally:
+                    self._release_replace_lock(connection)
             return
 
         dimension = len(vector_list[0])
@@ -188,7 +242,11 @@ class PostgresIndex:
             raise ValueError("todos los vectores deben tener la misma dimensión")
 
         rows = [
-            (chunk.id, Jsonb(chunk_to_record(chunk)), Vector(vector))
+            (
+                chunk.id,
+                json.dumps(chunk_to_record(chunk), ensure_ascii=False),
+                json.dumps([float(value) for value in vector], separators=(",", ":")),
+            )
             for chunk, vector in zip(chunk_list, vector_list, strict=True)
         ]
         index_kind = index_kind_for_dimension(dimension)
@@ -201,24 +259,26 @@ class PostgresIndex:
                 self._table_name,
             )
 
-        with self._pool.connection() as connection, connection.transaction():
-            self._acquire_replace_lock(connection)
-            self._build_staging(connection, dimension, rows)
-            if index_kind != "none":
-                self._create_hnsw_index(connection, dimension, index_kind)
-            connection.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self._table))
-            connection.execute(
-                sql.SQL("ALTER TABLE {} RENAME TO {}").format(
-                    self._staging, sql.Identifier(self._table_name)
-                )
-            )
-            if index_kind != "none":
-                connection.execute(
-                    sql.SQL("ALTER INDEX {} RENAME TO {}").format(
-                        sql.Identifier(self._staging_index_name),
-                        sql.Identifier(self._index_name),
-                    )
-                )
+        locked = False
+        swapped = False
+        cleaned = False
+        try:
+            with self._pool.connection() as connection:
+                self._acquire_replace_lock(connection)
+                locked = True
+                try:
+                    self._replace_locked(connection, dimension, rows, index_kind)
+                    swapped = True
+                except BaseException:
+                    if not swapped:
+                        cleaned = self._cleanup_staging(connection)
+                    raise
+                finally:
+                    self._release_replace_lock(connection)
+        except BaseException:
+            if locked and not swapped and not cleaned:
+                self._cleanup_staging_with_pool()
+            raise
 
     def search(self, vector: Sequence[float], limit: int) -> list[RetrievedChunk]:
         query = [float(value) for value in vector]
@@ -251,13 +311,58 @@ class PostgresIndex:
         ]
 
     def _acquire_replace_lock(self, connection: psycopg.Connection) -> None:
-        connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (self._lock_key,))
+        connection.execute("SELECT pg_advisory_lock(hashtext(%s))", (self._lock_key,))
+
+    def _release_replace_lock(self, connection: psycopg.Connection) -> None:
+        try:
+            connection.execute("SELECT pg_advisory_unlock(hashtext(%s))", (self._lock_key,))
+        except Exception:
+            _LOGGER.warning(
+                "no se pudo liberar el advisory lock de la tabla %s",
+                self._table_name,
+                exc_info=True,
+            )
+
+    def _replace_locked(
+        self,
+        connection: psycopg.Connection,
+        dimension: int,
+        rows: Sequence[tuple[str, str, str]],
+        index_kind: IndexKind,
+    ) -> None:
+        with connection.transaction():
+            self._build_staging(connection, dimension, rows)
+        if index_kind != "none":
+            with connection.transaction():
+                self._create_hnsw_index(connection, dimension, index_kind)
+        with connection.transaction():
+            self._set_lock_timeout(connection)
+            self._swap_staging(connection, index_kind)
+
+    def _set_lock_timeout(self, connection: psycopg.Connection) -> None:
+        value = f"{self._lock_timeout_ms}ms" if self._lock_timeout_ms > 0 else "0"
+        connection.execute("SELECT set_config('lock_timeout', %s, true)", (value,))
+
+    def _swap_staging(self, connection: psycopg.Connection, index_kind: IndexKind) -> None:
+        connection.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self._table))
+        connection.execute(
+            sql.SQL("ALTER TABLE {} RENAME TO {}").format(
+                self._staging, sql.Identifier(self._table_name)
+            )
+        )
+        if index_kind != "none":
+            connection.execute(
+                sql.SQL("ALTER INDEX {} RENAME TO {}").format(
+                    sql.Identifier(self._staging_index_name),
+                    sql.Identifier(self._index_name),
+                )
+            )
 
     def _build_staging(
         self,
         connection: psycopg.Connection,
         dimension: int,
-        rows: Sequence[tuple[str, Jsonb, Vector]],
+        rows: Sequence[tuple[str, str, str]],
     ) -> None:
         connection.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(self._staging))
         connection.execute(
@@ -269,34 +374,69 @@ class PostgresIndex:
                 ")"
             ).format(self._staging, sql.SQL(str(dimension)))
         )
+        copy_sql = sql.SQL("COPY {} (id, record, embedding) FROM STDIN").format(self._staging)
         with connection.cursor() as cursor:
-            cursor.executemany(
-                sql.SQL("INSERT INTO {} (id, record, embedding) VALUES (%s, %s, %s)").format(
-                    self._staging
-                ),
-                rows,
+            with cursor.copy(copy_sql) as copy:
+                for row in rows:
+                    copy.write_row(row)
+
+    def _cleanup_staging(self, connection: psycopg.Connection) -> bool:
+        drop_sql = sql.SQL("DROP TABLE IF EXISTS {}").format(self._staging)
+        try:
+            with connection.transaction():
+                connection.execute(drop_sql)
+            return True
+        except Exception:
+            _LOGGER.warning(
+                "no se pudo limpiar la tabla staging %s en la conexión actual; se reintenta",
+                self._staging_name,
+                exc_info=True,
+            )
+            return False
+
+    def _cleanup_staging_with_pool(self) -> None:
+        drop_sql = sql.SQL("DROP TABLE IF EXISTS {}").format(self._staging)
+        try:
+            with self._pool.connection() as connection:
+                self._acquire_replace_lock(connection)
+                try:
+                    with connection.transaction():
+                        connection.execute(drop_sql)
+                finally:
+                    self._release_replace_lock(connection)
+        except Exception:
+            _LOGGER.warning(
+                "no se pudo limpiar la tabla staging %s",
+                self._staging_name,
+                exc_info=True,
             )
 
     def _create_hnsw_index(
         self, connection: psycopg.Connection, dimension: int, index_kind: IndexKind
     ) -> None:
+        parameters = sql.SQL(" WITH (m = {}, ef_construction = {})").format(
+            sql.Literal(self._hnsw_m),
+            sql.Literal(self._hnsw_ef_construction),
+        )
         if index_kind == "vector":
             opclass = _hnsw_opclass(self._metric, halfvec=False)
             connection.execute(
-                sql.SQL("CREATE INDEX {} ON {} USING hnsw (embedding {})").format(
+                sql.SQL("CREATE INDEX {} ON {} USING hnsw (embedding {}){}").format(
                     sql.Identifier(self._staging_index_name),
                     self._staging,
                     sql.SQL(opclass),
+                    parameters,
                 )
             )
             return
         opclass = _hnsw_opclass(self._metric, halfvec=True)
         connection.execute(
-            sql.SQL("CREATE INDEX {} ON {} USING hnsw ((embedding::halfvec({})) {})").format(
+            sql.SQL("CREATE INDEX {} ON {} USING hnsw ((embedding::halfvec({})) {}){}").format(
                 sql.Identifier(self._staging_index_name),
                 self._staging,
                 sql.SQL(str(dimension)),
                 sql.SQL(opclass),
+                parameters,
             )
         )
 
