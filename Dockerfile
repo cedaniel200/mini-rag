@@ -4,10 +4,10 @@
 # existe con BuildKit activo (por defecto en Docker moderno).
 #
 # Stages:
-#   builder  construye las dependencias de producción (sin paquete editable).
+#   builder  construye las dependencias de ejecución (sin paquete editable).
 #   dev      fuentes + tests + herramientas de desarrollo (pytest, ruff...).
-#   qa       dependencias de producción + capa interna mini_rag.qa (one-shot).
-#   runtime  imagen de producción (último stage: target por defecto).
+#   qa       mismas dependencias que runtime + capa interna mini_rag.qa (one-shot).
+#   runtime  imagen final (último stage: target por defecto).
 FROM python:3.12-slim-bookworm AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /uvx /bin/
@@ -60,7 +60,7 @@ USER app
 
 CMD ["bash"]
 
-# QA/certificación: mismas dependencias de producción que runtime y la capa
+# QA/certificación: mismas dependencias que runtime y la capa
 # interna mini_rag.qa accesible desde src/ (sin tests ni herramientas dev).
 FROM python:3.12-slim-bookworm AS qa
 
@@ -83,7 +83,7 @@ USER app
 
 CMD ["python", "-m", "mini_rag.qa.retrieve", "--help"]
 
-# Imagen de producción: último stage para que `docker build .` sin --target
+# Imagen final: último stage para que `docker build .` sin --target
 # siga construyendo runtime, sin mini_rag.qa ni tests.
 FROM python:3.12-slim-bookworm AS runtime
 
