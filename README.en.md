@@ -270,6 +270,21 @@ not match, telling the user to run `mini-rag-ingest`.
 The `mini-rag ask` CLI fails until ingestion runs: the stored index belongs to
 other documents or to another embedding model.
 
+### Embedding cache
+
+Ingestion stores chunk vectors in a persistent SQLite cache at
+`<MINI_RAG_MANIFEST_DIR>/embedding-cache.sqlite3` (default
+`index/embedding-cache.sqlite3`). It is configured with
+`MINI_RAG_EMBEDDING_CACHE` (file path, or `off` to disable it). Each vector's
+key combines the embedding identity (provider, model, modalities, input schema
+and metric) with the content of the input, without its location: changing the
+model or metric changes the keys and invalidates the cache on its own. The cache
+is read and written in batches: unchanged chunks are reused and only new or
+changed chunks are embedded. It does not avoid the index `replace`: reindexing
+still runs, but cached vectors are not requested from the provider again. If
+the cache fails, ingestion proceeds with the real embedder and logs a warning to
+`mini_rag.cache`; queries are never cached. To clear it, just delete the file.
+
 ## Usage
 
 The already ingested index is queried in two ways: the **CLI** and the **HTTP endpoint**.
@@ -527,6 +542,7 @@ src/mini_rag/
 │   │   └── ingestion/         # `mini-rag-ingest`
 │   ├── outbound/              # outbound adapters
 │   │   ├── document/          # extractors, parsers, chunkers
+│   │   ├── cache/             # persistent embedding cache
 │   │   ├── index/             # NumPy, Qdrant, PostgreSQL and manifest
 │   │   └── providers/         # model profiles and clients
 │   ├── presentation/          # shared presentation utility (Markdown)

@@ -6,14 +6,26 @@ Cada adaptador lee su propia configuración; aquí solo se ensamblan.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from mini_rag.application.ask_question import AskQuestion
 from mini_rag.application.ensure_fresh import EnsureIndexFresh
 from mini_rag.application.ingest_document import IngestDocument
 from mini_rag.application.retrieve_chunks import RetrieveChunks
 from mini_rag.domain.models import EmbeddingIdentity, IngestionStep
-from mini_rag.domain.ports import ApiKeyVerifier, Chunker, ChunkIndex, DocumentExtractor
+from mini_rag.domain.ports import (
+    ApiKeyVerifier,
+    Chunker,
+    ChunkIndex,
+    DocumentExtractor,
+    Embedder,
+)
 from mini_rag.infrastructure.outbound.auth.env_api_keys import EnvApiKeys
+from mini_rag.infrastructure.outbound.cache.embeddings import (
+    CachedEmbedder,
+    EmbeddingCacheConfig,
+    SqliteEmbeddingCache,
+)
 from mini_rag.infrastructure.outbound.document.chunkers import build_chunker
 from mini_rag.infrastructure.outbound.document.config import ChunkerConfig, DocumentSourceConfig
 from mini_rag.infrastructure.outbound.document.extractors import file_extractor_for
@@ -49,14 +61,16 @@ def build_ingest(settings: Settings) -> IngestDocument:
     """Caso de uso que vectoriza los documentos y guarda el índice."""
     store_config = VectorStoreConfig.from_env()
     embedding = EmbeddingConfig.from_env()
+    identity = _embedding_identity(embedding)
+    manifest_dir = ManifestConfig.from_env().directory
     chunker = build_chunker(ChunkerConfig.from_env())
     return IngestDocument(
         sources=_sources(),
         chunker=chunker,
-        embedder=build_embedder(embedding),
+        embedder=_with_embedding_cache(build_embedder(embedding), identity, manifest_dir),
         index=build_vector_store(store_config),
-        manifest=JsonManifest(ManifestConfig.from_env().directory),
-        embedding=_embedding_identity(embedding),
+        manifest=JsonManifest(manifest_dir),
+        embedding=identity,
         ingestion_pipeline=_ingestion_pipeline(chunker, store_config),
     )
 
@@ -125,6 +139,21 @@ def _freshness(store_config: VectorStoreConfig, embedding: EmbeddingConfig) -> E
 
 def _sources() -> tuple[DocumentExtractor, ...]:
     return tuple(file_extractor_for(path) for path in DocumentSourceConfig.from_env().paths)
+
+
+def _with_embedding_cache(
+    embedder: Embedder,
+    identity: EmbeddingIdentity,
+    manifest_dir: Path,
+) -> Embedder:
+    cache_config = EmbeddingCacheConfig.from_env(manifest_dir)
+    if cache_config.path is None:
+        return embedder
+    return CachedEmbedder(
+        embedder,
+        SqliteEmbeddingCache(cache_config.path),
+        identity=identity,
+    )
 
 
 def _embedding_identity(config: EmbeddingConfig) -> EmbeddingIdentity:
