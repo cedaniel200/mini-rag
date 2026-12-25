@@ -673,7 +673,10 @@ Requires Docker with BuildKit and Docker Compose v2. Copy `.env.example` to
 authentication is enabled by default (`MINI_RAG_HTTP_AUTH=required`);
 `MINI_RAG_HTTP_AUTH=off` is for local development only. Also choose the
 chat/embeddings provider and vector store as described above. `.env` is never
-committed or included in the image.
+committed or included in the image. The `Dockerfile` caches `uv` dependencies
+with a BuildKit cache mount and separates them from the code (`src/`), so code
+changes do not reinstall dependencies. In production, pin base images by
+digest or exact version instead of mutable tags such as `qdrant/qdrant:latest`.
 
 Image:
 
