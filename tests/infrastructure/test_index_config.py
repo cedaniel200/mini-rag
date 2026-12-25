@@ -19,6 +19,11 @@ def _clean_env(monkeypatch):
         "MINI_RAG_QDRANT_URL",
         "MINI_RAG_QDRANT_API_KEY",
         "MINI_RAG_QDRANT_COLLECTION",
+        "MINI_RAG_QDRANT_BATCH_SIZE",
+        "MINI_RAG_QDRANT_MAX_RETRIES",
+        "MINI_RAG_QDRANT_TIMEOUT",
+        "MINI_RAG_QDRANT_HNSW_M",
+        "MINI_RAG_QDRANT_HNSW_EF_CONSTRUCT",
         "MINI_RAG_POSTGRES_URL",
         "MINI_RAG_POSTGRES_TABLE",
         "MINI_RAG_POSTGRES_POOL_MIN_SIZE",
@@ -110,6 +115,102 @@ def test_qdrant_rejects_url_and_path_together(tmp_path: Path):
 
     with pytest.raises(ValueError):
         QdrantIndexConfig(path=tmp_path, url="http://localhost:6333")
+
+
+def test_qdrant_defaults(monkeypatch, tmp_path: Path):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
+
+    config = QdrantIndexConfig(path=tmp_path)
+    env_config = QdrantIndexConfig.from_env()
+
+    assert config.batch_size == 256
+    assert config.max_retries == 3
+    assert config.timeout == 5
+    assert config.hnsw_m == 16
+    assert config.hnsw_ef_construct == 100
+    assert env_config.batch_size == 256
+    assert env_config.max_retries == 3
+    assert env_config.timeout == 5
+    assert env_config.hnsw_m == 16
+    assert env_config.hnsw_ef_construct == 100
+
+
+def test_reads_qdrant_production_settings_from_the_environment(monkeypatch, tmp_path: Path):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
+
+    monkeypatch.setenv("MINI_RAG_QDRANT_URL", "http://localhost:6333")
+    monkeypatch.setenv("MINI_RAG_QDRANT_BATCH_SIZE", "128")
+    monkeypatch.setenv("MINI_RAG_QDRANT_MAX_RETRIES", "5")
+    monkeypatch.setenv("MINI_RAG_QDRANT_TIMEOUT", "15")
+    monkeypatch.setenv("MINI_RAG_QDRANT_HNSW_M", "24")
+    monkeypatch.setenv("MINI_RAG_QDRANT_HNSW_EF_CONSTRUCT", "120")
+
+    config = QdrantIndexConfig.from_env()
+
+    assert config.batch_size == 128
+    assert config.max_retries == 5
+    assert config.timeout == 15
+    assert config.hnsw_m == 24
+    assert config.hnsw_ef_construct == 120
+
+
+def test_qdrant_accepts_zero_max_retries(monkeypatch):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
+
+    monkeypatch.setenv("MINI_RAG_QDRANT_MAX_RETRIES", "0")
+
+    assert QdrantIndexConfig.from_env().max_retries == 0
+
+
+@pytest.mark.parametrize(
+    "name, value",
+    [
+        ("MINI_RAG_QDRANT_BATCH_SIZE", "0"),
+        ("MINI_RAG_QDRANT_MAX_RETRIES", "-1"),
+        ("MINI_RAG_QDRANT_TIMEOUT", "0"),
+        ("MINI_RAG_QDRANT_HNSW_M", "0"),
+        ("MINI_RAG_QDRANT_HNSW_EF_CONSTRUCT", "0"),
+    ],
+)
+def test_qdrant_rejects_out_of_range_settings(monkeypatch, name, value):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
+
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValueError, match=name):
+        QdrantIndexConfig.from_env()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "MINI_RAG_QDRANT_BATCH_SIZE",
+        "MINI_RAG_QDRANT_MAX_RETRIES",
+        "MINI_RAG_QDRANT_TIMEOUT",
+        "MINI_RAG_QDRANT_HNSW_M",
+        "MINI_RAG_QDRANT_HNSW_EF_CONSTRUCT",
+    ],
+)
+def test_qdrant_rejects_non_integer_settings(monkeypatch, name):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
+
+    monkeypatch.setenv(name, "dos")
+
+    with pytest.raises(ValueError, match=name):
+        QdrantIndexConfig.from_env()
+
+
+def test_qdrant_rejects_an_invalid_timeout_in_the_constructor(tmp_path: Path):
+    pytest.importorskip("qdrant_client")
+    from mini_rag.infrastructure.outbound.index.qdrant_index import QdrantIndexConfig
+
+    with pytest.raises(ValueError, match="MINI_RAG_QDRANT_TIMEOUT"):
+        QdrantIndexConfig(path=tmp_path, timeout=0)
 
 
 def test_qdrant_metric_defaults_to_cosine_and_reads_the_environment(monkeypatch, tmp_path: Path):

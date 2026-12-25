@@ -2,6 +2,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import cast
+from unittest.mock import patch
 
 import pytest
 
@@ -61,6 +62,37 @@ def test_replace_swaps_alias_and_removes_old_collections():
         ("docs", collections[0])
     ]
     assert [result.chunk.id for result in results] == [second.id]
+
+
+def test_replace_uploads_points_in_small_batches_with_configured_hnsw():
+    client = QdrantClient(":memory:")
+    index = QdrantIndex(
+        client,
+        collection="tuned",
+        batch_size=2,
+        max_retries=0,
+        hnsw_m=24,
+        hnsw_ef_construct=120,
+    )
+    chunks = [
+        Chunk.from_text(source="doc.md", section=f"S{number}", text=f"Texto {number}.")
+        for number in range(5)
+    ]
+    vectors = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [2.0, 0.0], [0.0, 2.0]]
+    with (
+        patch.object(client, "create_collection", wraps=client.create_collection) as create,
+        patch.object(client, "upload_points", wraps=client.upload_points) as upload,
+    ):
+        index.replace(chunks, vectors)
+
+    hnsw = create.call_args.kwargs["hnsw_config"]
+    assert hnsw.m == 24
+    assert hnsw.ef_construct == 120
+    assert upload.call_args.kwargs["batch_size"] == 2
+    assert upload.call_args.kwargs["max_retries"] == 0
+    assert upload.call_args.kwargs["wait"] is True
+    results = index.search([1.0, 0.0], limit=10)
+    assert {result.chunk.id for result in results} == {chunk.id for chunk in chunks}
 
 
 def test_replace_can_change_dimension():
