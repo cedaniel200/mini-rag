@@ -132,6 +132,7 @@ def _embedding_identity(config: EmbeddingConfig) -> EmbeddingIdentity:
         provider=config.provider.name,
         model=config.model,
         modalities=config.provider.modalities,
+        metric=config.metric,
     )
 
 

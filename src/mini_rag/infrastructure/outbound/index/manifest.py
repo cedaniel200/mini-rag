@@ -5,10 +5,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from mini_rag.domain.models import EmbeddingIdentity, IndexedDocument, IndexRecord, IngestionStep
+from mini_rag.domain.models import (
+    EmbeddingIdentity,
+    IndexedDocument,
+    IndexRecord,
+    IngestionStep,
+    SimilarityMetric,
+)
 
 _MANIFEST_FILE = "manifest.json"
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 class JsonManifest:
@@ -36,6 +42,7 @@ class JsonManifest:
                 "dimension": record.dimension,
                 "modalities": list(record.embedding.modalities),
                 "input_schema": record.embedding.input_schema,
+                "metric": record.embedding.metric.value,
             },
             "documents": [
                 {"source": document.source, "digest": document.digest}
@@ -70,6 +77,7 @@ def _record_from(data: object) -> IndexRecord:
             model=str(embedding["model"]),
             modalities=tuple(str(item) for item in embedding["modalities"]),
             input_schema=str(embedding["input_schema"]),
+            metric=SimilarityMetric.parse(str(embedding["metric"])),
         ),
         dimension=int(embedding["dimension"]),
         documents=tuple(

@@ -1,3 +1,5 @@
+from typing import cast
+
 import pytest
 
 from mini_rag.application.ensure_fresh import EnsureIndexFresh
@@ -7,6 +9,7 @@ from mini_rag.domain.models import (
     IndexedDocument,
     IndexRecord,
     IngestionStep,
+    SimilarityMetric,
 )
 
 
@@ -102,6 +105,18 @@ def test_fails_when_the_embedding_model_changed():
 
 def test_fails_when_the_embedding_modalities_changed():
     other = EmbeddingIdentity("nvidia", "nvidia/embed", modalities=("text", "image"))
+
+    with pytest.raises(StaleIndexError) as error:
+        EnsureIndexFresh(
+            [FakeSource()], FakeManifest(_record(embedding=other)), EMBEDDING, INGESTION_PIPELINE
+        )()
+
+    assert "modelo de embeddings" in str(error.value)
+
+
+def test_fails_when_the_embedding_metric_changed():
+    # Hoy solo existe COSINE; se simula una métrica futura para probar la frescura.
+    other = EmbeddingIdentity("nvidia", "nvidia/embed", metric=cast(SimilarityMetric, "dot"))
 
     with pytest.raises(StaleIndexError) as error:
         EnsureIndexFresh(

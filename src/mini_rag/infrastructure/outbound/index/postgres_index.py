@@ -22,9 +22,15 @@ except ImportError as error:
         "PostgreSQL no está instalado. Instálalo con `uv sync --extra postgres`."
     ) from error
 
-from mini_rag.domain.models import Chunk, RetrievedChunk
+from mini_rag.domain.models import (
+    DEFAULT_SIMILARITY_METRIC,
+    Chunk,
+    RetrievedChunk,
+    SimilarityMetric,
+)
 from mini_rag.domain.ports import ChunkIndex
 from mini_rag.infrastructure.outbound.index.codec import chunk_from_record, chunk_to_record
+from mini_rag.infrastructure.outbound.index.config import similarity_metric_from_env
 
 DEFAULT_POSTGRES_TABLE = "mini_rag_chunks"
 DEFAULT_POOL_MIN_SIZE = 1
@@ -71,6 +77,7 @@ class PostgresVectorStoreConfig:
     table: str = DEFAULT_POSTGRES_TABLE
     pool_min_size: int = DEFAULT_POOL_MIN_SIZE
     pool_max_size: int = DEFAULT_POOL_MAX_SIZE
+    metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC
 
     def __post_init__(self) -> None:
         if not _TABLE_NAME.match(self.table):
@@ -89,6 +96,7 @@ class PostgresVectorStoreConfig:
             table=_env("MINI_RAG_POSTGRES_TABLE") or DEFAULT_POSTGRES_TABLE,
             pool_min_size=_env_int("MINI_RAG_POSTGRES_POOL_MIN_SIZE", DEFAULT_POOL_MIN_SIZE),
             pool_max_size=_env_int("MINI_RAG_POSTGRES_POOL_MAX_SIZE", DEFAULT_POOL_MAX_SIZE),
+            metric=similarity_metric_from_env(),
         )
 
     def fingerprint(self) -> str:
@@ -126,7 +134,7 @@ def create_index(config: PostgresVectorStoreConfig) -> ChunkIndex:
             raise
     except psycopg.Error as error:
         raise ValueError(f"no se pudo preparar PostgreSQL: {error}") from error
-    return PostgresIndex(pool, table=config.table)
+    return PostgresIndex(pool, table=config.table, metric=config.metric)
 
 
 def _env(name: str) -> str:
@@ -146,8 +154,15 @@ def _env_int(name: str, default: int) -> int:
 class PostgresIndex:
     """``ChunkIndex`` sobre una tabla con columna ``vector`` de pgvector."""
 
-    def __init__(self, pool: ConnectionPool, table: str = DEFAULT_POSTGRES_TABLE) -> None:
+    def __init__(
+        self,
+        pool: ConnectionPool,
+        table: str = DEFAULT_POSTGRES_TABLE,
+        metric: SimilarityMetric = DEFAULT_SIMILARITY_METRIC,
+    ) -> None:
+        _validate_metric(metric)
         self._pool = pool
+        self._metric = metric
         self._table_name = short_identifier(table)
         self._staging_name = short_identifier(f"{self._table_name}__new")
         self._index_name = short_identifier(f"{self._table_name}_hnsw")
@@ -223,11 +238,11 @@ class PostgresIndex:
 
             vector_param = Vector(query)
             embedding, query_value = _distance_expressions(size)
+            distance, score = _distance_expression(self._metric, embedding, query_value)
             rows = connection.execute(
                 sql.SQL(
-                    "SELECT record, 1 - ({embedding} <=> {query}) AS score "
-                    "FROM {table} ORDER BY {embedding} <=> {query} LIMIT %s"
-                ).format(embedding=embedding, query=query_value, table=self._table),
+                    "SELECT record, {score} AS score FROM {table} ORDER BY {distance} LIMIT %s"
+                ).format(score=score, table=self._table, distance=distance),
                 (vector_param, vector_param, limit),
             ).fetchall()
         return [
@@ -266,19 +281,22 @@ class PostgresIndex:
         self, connection: psycopg.Connection, dimension: int, index_kind: IndexKind
     ) -> None:
         if index_kind == "vector":
+            opclass = _hnsw_opclass(self._metric, halfvec=False)
             connection.execute(
-                sql.SQL("CREATE INDEX {} ON {} USING hnsw (embedding vector_cosine_ops)").format(
-                    sql.Identifier(self._staging_index_name), self._staging
+                sql.SQL("CREATE INDEX {} ON {} USING hnsw (embedding {})").format(
+                    sql.Identifier(self._staging_index_name),
+                    self._staging,
+                    sql.SQL(opclass),
                 )
             )
             return
+        opclass = _hnsw_opclass(self._metric, halfvec=True)
         connection.execute(
-            sql.SQL(
-                "CREATE INDEX {} ON {} USING hnsw ((embedding::halfvec({})) halfvec_cosine_ops)"
-            ).format(
+            sql.SQL("CREATE INDEX {} ON {} USING hnsw ((embedding::halfvec({})) {})").format(
                 sql.Identifier(self._staging_index_name),
                 self._staging,
                 sql.SQL(str(dimension)),
+                sql.SQL(opclass),
             )
         )
 
@@ -298,6 +316,38 @@ class PostgresIndex:
             (self._table_name,),
         ).fetchone()
         return row is not None
+
+
+def _validate_metric(metric: SimilarityMetric) -> None:
+    """Falla temprano si la métrica no está soportada por el adaptador."""
+    _hnsw_opclass(metric, halfvec=False)
+
+
+def _hnsw_opclass(metric: SimilarityMetric, halfvec: bool) -> str:
+    """Opclass HNSW de pgvector según la métrica y el tipo de índice."""
+    if metric == SimilarityMetric.COSINE:
+        return "halfvec_cosine_ops" if halfvec else "vector_cosine_ops"
+    raise ValueError(_unsupported_metric_message(metric))
+
+
+def _distance_expression(
+    metric: SimilarityMetric,
+    embedding: sql.Composable,
+    query: sql.Composable,
+) -> tuple[sql.Composable, sql.Composable]:
+    """Expresión de distancia para ``ORDER BY`` y su conversión a score."""
+    if metric == SimilarityMetric.COSINE:
+        distance = sql.SQL("{} <=> {}").format(embedding, query)
+        return distance, sql.SQL("1 - ({})").format(distance)
+    raise ValueError(_unsupported_metric_message(metric))
+
+
+def _unsupported_metric_message(metric: SimilarityMetric) -> str:
+    name = metric.value if isinstance(metric, SimilarityMetric) else metric
+    return (
+        f"métrica no soportada por el índice postgres: {name!r}; "
+        f"soportadas: {SimilarityMetric.COSINE.value}"
+    )
 
 
 def _distance_expressions(dimension: int) -> tuple[sql.Composable, sql.Composable]:

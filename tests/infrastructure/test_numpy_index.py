@@ -1,7 +1,13 @@
+from typing import cast
+
 import pytest
 
-from mini_rag.domain.models import Chunk, ContentPart, MediaRef
-from mini_rag.infrastructure.outbound.index.numpy_index import NumpyIndex
+from mini_rag.domain.models import Chunk, ContentPart, MediaRef, SimilarityMetric
+from mini_rag.infrastructure.outbound.index.numpy_index import (
+    NumpyIndex,
+    NumpyIndexConfig,
+    create_index,
+)
 
 
 def _chunk(section: str) -> Chunk:
@@ -129,3 +135,18 @@ def test_ping_reloads_a_changed_index_and_reports_corruption(tmp_path):
 
     with pytest.raises(ValueError):
         reader.ping()
+
+
+def test_uses_cosine_by_default_and_rejects_other_metrics(tmp_path):
+    assert NumpyIndex().search([1.0, 0.0], limit=1) == []
+
+    with pytest.raises(ValueError) as error:
+        NumpyIndex(metric=cast(SimilarityMetric, "dot"))
+
+    message = str(error.value)
+    assert "numpy" in message
+    assert "cosine" in message
+    assert "dot" in message
+
+    with pytest.raises(ValueError, match="numpy"):
+        create_index(NumpyIndexConfig(path=tmp_path, metric=cast(SimilarityMetric, "dot")))

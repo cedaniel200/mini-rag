@@ -1,10 +1,11 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import cast
 
 import pytest
 
-from mini_rag.domain.models import Chunk
+from mini_rag.domain.models import Chunk, SimilarityMetric
 
 pytest.importorskip("qdrant_client")
 
@@ -156,3 +157,15 @@ def test_local_index_can_be_shared_between_threads(tmp_path: Path):
     index.close()
 
     assert [result.chunk.section for result in results] == ["S4"]
+
+
+def test_unsupported_metric_raises_a_clear_error_on_construction():
+    client = QdrantClient(":memory:")
+
+    with pytest.raises(ValueError) as error:
+        QdrantIndex(client, collection="metrics", metric=cast(SimilarityMetric, "dot"))
+
+    message = str(error.value)
+    assert "qdrant" in message
+    assert "cosine" in message
+    assert "dot" in message
