@@ -42,6 +42,16 @@ services:
     restart: "no"
     command: ["mini-rag-ingest"]
 
+  qa:
+    <<: *app
+    profiles: ["qa"]
+    build:
+      context: .
+      target: qa
+    image: mini-rag:qa
+    restart: "no"
+    command: ["python", "-m", "mini_rag.qa.retrieve", "--help"]
+
   qdrant:
     image: qdrant/qdrant:latest
     profiles: ["qdrant"]

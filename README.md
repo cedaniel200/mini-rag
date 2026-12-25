@@ -722,11 +722,49 @@ dependencias de `uv` con un cache mount de BuildKit y las separa del código
 producción conviene fijar las imágenes base por digest o versión concreta en
 lugar de usar etiquetas mutables como `qdrant/qdrant:latest`.
 
-Imagen:
+Imagen (el target por defecto es producción, `runtime`, sin `mini_rag.qa` ni
+tests):
 
 ```bash
 docker build -t mini-rag:local .
 ```
+
+El `Dockerfile` define además dos targets que no se despliegan:
+
+- `dev`: fuentes, tests, scripts y herramientas de desarrollo (`pytest`,
+  `ruff`, `import-linter` y `git`); sirve para desarrollo y certificación con
+  tests.
+- `qa`: mismas dependencias de producción que `runtime` más la capa interna
+  `mini_rag.qa` accesible desde `src/` (`PYTHONPATH=/app/src`); es un job
+  puntual, sin puertos, y no sirve como API.
+
+```bash
+docker build --target dev -t mini-rag:dev .
+docker build --target qa -t mini-rag:qa .
+```
+
+`mini_rag.qa` sigue fuera del wheel publicado (job `paquete`) y la imagen de
+producción no lo incluye. `qa` no ingiere: ejecuta la ingesta antes con
+`mini-rag-ingest` o `ingest` y después la QA contra el índice:
+
+```bash
+docker compose --profile qa run --rm qa python -m mini_rag.qa.trace "¿Cuánta agua tiene la miel?"
+```
+
+También se puede ejecutar sin Compose, con los mismos volúmenes:
+
+```bash
+docker run --rm --env-file .env \
+  -e MINI_RAG_INDEX_DIR=/data/index \
+  -e MINI_RAG_MANIFEST_DIR=/data/index \
+  -e MINI_RAG_DOCUMENT=/data/documentos/documento.md \
+  -v mini_rag_index:/data/index \
+  -v "$PWD/documento.md:/data/documentos/documento.md:ro" \
+  mini-rag:qa python -m mini_rag.qa.retrieve "¿Cuánta agua tiene la miel?"
+```
+
+Con el target `dev`, la certificación con tests se ejecuta con
+`docker run --rm mini-rag:dev python -m pytest`.
 
 Para ejecutar la API con el store NumPy por defecto:
 
