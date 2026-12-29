@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
         build_freshness_check(settings)()
         citations = build_retrieve(settings)(question)
     except StaleIndexError as error:
-        return fail(f"{error}. Ejecuta `mini-rag ingest`.")
+        return fail(f"{error}. Ejecuta `mini-rag-ingest`.")
     except (ValueError, OSError) as error:
         return fail(str(error))
 

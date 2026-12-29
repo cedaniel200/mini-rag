@@ -2,12 +2,15 @@ import pytest
 
 from mini_rag.application.ask_question import AskQuestion
 from mini_rag.domain.models import Chunk
-from mini_rag.infrastructure.index.numpy_index import NumpyIndex
+from mini_rag.infrastructure.outbound.index.numpy_index import NumpyIndex
 
 
 class FakeEmbedder:
-    def embed(self, texts, input_type="query"):
-        return [[1.0, 0.0] for _ in texts]
+    def embed_documents(self, inputs):
+        return [[1.0, 0.0] for _ in inputs]
+
+    def embed_query(self, input):
+        return [1.0, 0.0]
 
 
 class FakeModel:
@@ -18,11 +21,21 @@ class FakeModel:
         self.prompts.append(prompt)
         return "Hola. La miel tiene 18 % de agua. Hasta luego."
 
+    def stream(self, prompt):
+        self.prompts.append(prompt)
+        yield "Hola. "
+        yield "La miel tiene 18 % de agua. "
+        yield "Hasta luego."
+
 
 def _build(top_k: int = 1) -> tuple[AskQuestion, FakeModel]:
     index = NumpyIndex()
     index.replace(
-        [Chunk(source="doc.md", section="Composición", text="La miel tiene 18 % de agua.")],
+        [
+            Chunk.from_text(
+                source="doc.md", section="Composición", text="La miel tiene 18 % de agua."
+            )
+        ],
         [[1.0, 0.0]],
     )
     model = FakeModel()
@@ -40,7 +53,9 @@ def test_returns_the_answer_with_its_citations():
     assert citation.text == "La miel tiene 18 % de agua."
     assert (
         citation.chunk_id
-        == Chunk(source="doc.md", section="Composición", text="La miel tiene 18 % de agua.").id
+        == Chunk.from_text(
+            source="doc.md", section="Composición", text="La miel tiene 18 % de agua."
+        ).id
     )
     assert citation.score == pytest.approx(1.0)
 
@@ -49,8 +64,8 @@ def test_orders_the_citations_by_similarity():
     index = NumpyIndex()
     index.replace(
         [
-            Chunk(source="doc.md", section="Composición", text="18 % de agua."),
-            Chunk(source="doc.md", section="Datos", text="320 variedades."),
+            Chunk.from_text(source="doc.md", section="Composición", text="18 % de agua."),
+            Chunk.from_text(source="doc.md", section="Datos", text="320 variedades."),
         ],
         [[1.0, 0.0], [0.0, 1.0]],
     )
@@ -96,3 +111,31 @@ def test_rejects_an_empty_question():
 
     with pytest.raises(ValueError):
         app("   ")
+
+
+def test_stream_returns_the_citations_and_the_model_chunks():
+    app, model = _build()
+
+    citations, chunks = app.stream("¿Cuánta agua tiene la miel?")
+
+    assert "".join(chunks) == "Hola. La miel tiene 18 % de agua. Hasta luego."
+    assert citations[0].section == "Composición"
+    assert "La miel tiene 18 % de agua." in model.prompts[0]
+
+
+def test_stream_without_chunks_returns_no_answer():
+    model = FakeModel()
+    app = AskQuestion(index=NumpyIndex(), embedder=FakeEmbedder(), model=model)
+
+    citations, chunks = app.stream("¿Cuánta agua tiene la miel?")
+
+    assert citations == ()
+    assert list(chunks) == ["No aparece en el documento."]
+    assert model.prompts == []
+
+
+def test_stream_rejects_an_empty_question():
+    app, _ = _build()
+
+    with pytest.raises(ValueError):
+        app.stream("   ")

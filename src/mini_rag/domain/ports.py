@@ -1,35 +1,55 @@
 """Puertos de los que depende la aplicación.
 
-Cada puerto es un contrato pequeño. Los adaptadores (NVIDIA, índice en
-memoria, lectura de archivos) viven en ``infrastructure`` y se pueden cambiar
+Cada puerto es un contrato pequeño. Los adaptadores (proveedor de modelos,
+ índice en memoria, lectura de archivos) viven en ``infrastructure`` y se pueden cambiar
 sin tocar el caso de uso.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Protocol
 
-from mini_rag.domain.models import Chunk, RetrievedChunk
+from mini_rag.domain.models import Block, Chunk, EmbeddingInput, IndexRecord, RetrievedChunk
 
 
-class DocumentSource(Protocol):
-    """Carga el documento y conoce su versión."""
+class DocumentExtractor(Protocol):
+    """Conoce un documento (nombre y huella) y lo extrae en bloques."""
 
-    def load(self) -> Sequence[Chunk]:
-        """Devuelve el documento dividido en fragmentos."""
+    def name(self) -> str:
+        """Devuelve el nombre del documento: el origen de sus fragmentos."""
         ...
 
     def digest(self) -> str:
         """Devuelve un hash estable del contenido actual del documento."""
         ...
 
+    def extract(self) -> Sequence[Block]:
+        """Devuelve el documento dividido en bloques normalizados."""
+        ...
+
+
+class Chunker(Protocol):
+    """Convierte los bloques de un documento en fragmentos."""
+
+    def fingerprint(self) -> str:
+        """Identifica la estrategia y su configuración para el manifiesto."""
+        ...
+
+    def chunk(self, source: str, blocks: Sequence[Block]) -> Sequence[Chunk]:
+        """Devuelve los fragmentos listos para vectorizar."""
+        ...
+
 
 class Embedder(Protocol):
-    """Convierte textos en vectores."""
+    """Convierte contenido en vectores, distinguiendo consulta y documentos."""
 
-    def embed(self, texts: Sequence[str], input_type: str = "query") -> list[list[float]]:
-        """Devuelve un vector por cada texto de entrada."""
+    def embed_documents(self, inputs: Sequence[EmbeddingInput]) -> list[list[float]]:
+        """Devuelve un vector por cada documento (fragmento) de entrada."""
+        ...
+
+    def embed_query(self, input: EmbeddingInput) -> list[float]:
+        """Devuelve el vector de una consulta."""
         ...
 
 
@@ -44,16 +64,20 @@ class ChunkIndex(Protocol):
         """Devuelve como máximo ``limit`` fragmentos, el mejor primero."""
         ...
 
-
-class IndexManifest(Protocol):
-    """Recuerda qué versión del documento está indexada."""
-
-    def digest(self) -> str | None:
-        """Devuelve el hash indexado, o ``None`` si todavía no hay índice."""
+    def close(self) -> None:
+        """Libera conexiones y recursos del índice."""
         ...
 
-    def save(self, digest: str) -> None:
-        """Guarda el hash del documento recién indexado."""
+
+class IndexManifest(Protocol):
+    """Recuerda qué documentos y qué modelo generaron el índice."""
+
+    def load(self) -> IndexRecord | None:
+        """Devuelve el registro guardado, o ``None`` si todavía no hay índice."""
+        ...
+
+    def save(self, record: IndexRecord) -> None:
+        """Guarda el registro del índice recién construido."""
         ...
 
 
@@ -61,5 +85,9 @@ class LanguageModel(Protocol):
     """Genera la respuesta final a partir de un prompt."""
 
     def complete(self, prompt: str) -> str:
-        """Devuelve la salida del modelo para el prompt dado."""
+        """Devuelve la salida completa del modelo para el prompt dado."""
+        ...
+
+    def stream(self, prompt: str) -> Iterator[str]:
+        """Devuelve la salida del modelo en fragmentos de texto, en orden."""
         ...

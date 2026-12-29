@@ -15,7 +15,7 @@ import json
 from dotenv import load_dotenv
 
 from mini_rag.domain.errors import StaleIndexError
-from mini_rag.infrastructure.nvidia.config import NvidiaConfig
+from mini_rag.infrastructure.outbound.providers.config import ChatConfig
 from mini_rag.infrastructure.settings import Settings
 from mini_rag.infrastructure.wiring import build_ask, build_freshness_check
 from mini_rag.qa.console import fail, use_utf8
@@ -40,11 +40,11 @@ def main(argv: list[str] | None = None) -> int:
         build_freshness_check(settings)()
         answer = build_ask(settings)(question)
     except StaleIndexError as error:
-        return fail(f"{error}. Ejecuta `mini-rag ingest`.")
+        return fail(f"{error}. Ejecuta `mini-rag-ingest`.")
     except (ValueError, OSError) as error:
         return fail(str(error))
 
-    payload = answer_payload(question, answer, NvidiaConfig.model_from_env())
+    payload = answer_payload(question, answer, ChatConfig.model_from_env())
     print(json.dumps(payload, ensure_ascii=False))
     return 0
 

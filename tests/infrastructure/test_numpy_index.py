@@ -1,11 +1,11 @@
 import pytest
 
-from mini_rag.domain.models import Chunk
-from mini_rag.infrastructure.index.numpy_index import NumpyIndex
+from mini_rag.domain.models import Chunk, ContentPart, MediaRef
+from mini_rag.infrastructure.outbound.index.numpy_index import NumpyIndex
 
 
 def _chunk(section: str) -> Chunk:
-    return Chunk(source="doc.md", section=section, text=f"texto de {section}")
+    return Chunk.from_text(source="doc.md", section=section, text=f"texto de {section}")
 
 
 def test_returns_best_match_first():
@@ -72,3 +72,38 @@ def test_round_trips_to_disk(tmp_path):
     assert [result.chunk.section for result in results] == ["A"]
     assert (path / "matrix.npy").exists()
     assert (path / "chunks.json").exists()
+
+
+def test_existing_index_sees_changes_written_by_another_instance(tmp_path):
+    path = tmp_path / "index"
+    reader = NumpyIndex(path)
+    writer = NumpyIndex(path)
+    writer.replace([_chunk("A")], [[1.0, 0.0]])
+    assert [result.chunk.section for result in reader.search([1.0, 0.0], limit=1)] == ["A"]
+
+    longer = Chunk.from_text(
+        source="doc.md", section="B", text="texto de B con bastante más contenido que A"
+    )
+    writer.replace([longer], [[0.0, 1.0]])
+
+    results = reader.search([0.0, 1.0], limit=1)
+    assert [result.chunk.section for result in results] == ["B"]
+
+
+def test_round_trips_page_and_media_parts(tmp_path):
+    path = tmp_path / "index"
+    media = MediaRef(kind="image", mime_type="image/png", digest="abc", name="foto.png")
+    chunk = Chunk(
+        source="doc.pdf",
+        section="Página 1",
+        parts=(ContentPart.from_text("Descripción."), ContentPart.from_media(media)),
+        page=1,
+    )
+    index = NumpyIndex(path)
+    index.replace([chunk], [[1.0, 0.0]])
+
+    result = NumpyIndex(path).search([1.0, 0.0], limit=1)[0]
+
+    assert result.chunk.page == 1
+    assert result.chunk.parts == chunk.parts
+    assert result.chunk.id == chunk.id

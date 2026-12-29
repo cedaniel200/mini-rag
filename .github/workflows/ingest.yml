@@ -31,8 +31,8 @@ jobs:
 
       - name: Indexar el documento
         env:
-          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-        run: uv run python app.py ingest
+          MINI_RAG_API_KEY: ${{ secrets.MINI_RAG_API_KEY }}
+        run: uv run mini-rag-ingest
 
       - uses: actions/upload-artifact@v4
         with:

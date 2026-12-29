@@ -1,7 +1,7 @@
 [project]
 name = "mini-rag"
 version = "0.1.0"
-description = "Un RAG pequeño y legible sobre un solo documento."
+description = "Un RAG pequeño y legible sobre documentos Markdown, texto plano y PDF."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -9,16 +9,32 @@ dependencies = [
     "numpy>=1.26",
     "requests>=2.31",
     "python-dotenv>=1.0",
+    "pypdf>=7.4.2",
 ]
 
 [project.optional-dependencies]
 dev = [
+    "httpx2>=2.18.1",
+    "import-linter>=2.18",
     "pytest>=8.0",
     "ruff>=0.6",
 ]
+qdrant = [
+    "qdrant-client>=1.20.1",
+]
+postgres = [
+    "pgvector>=0.5.1",
+    "psycopg[binary,pool]>=3.3.10",
+]
+http = [
+    "fastapi>=0.168.4",
+    "uvicorn>=0.58.0",
+]
 
 [project.scripts]
-mini-rag = "mini_rag.cli:main"
+mini-rag = "mini_rag.infrastructure.inbound.cli.app:main"
+mini-rag-ingest = "mini_rag.infrastructure.inbound.ingestion.app:main"
+mini-rag-http = "mini_rag.infrastructure.inbound.http.server:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -38,3 +54,65 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.importlinter]
+root_package = "mini_rag"
+
+[[tool.importlinter.contracts]]
+name = "Capas de mini-rag"
+type = "layers"
+layers = [
+    "mini_rag.infrastructure.inbound | mini_rag.qa",
+    "mini_rag.infrastructure.wiring",
+    "mini_rag.application | mini_rag.infrastructure.presentation | mini_rag.infrastructure.outbound",
+    "mini_rag.domain | mini_rag.infrastructure.settings",
+]
+
+[[tool.importlinter.contracts]]
+name = "Inbound no importa outbound directamente"
+type = "forbidden"
+source_modules = ["mini_rag.infrastructure.inbound"]
+forbidden_modules = ["mini_rag.infrastructure.outbound"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Aplicacion no importa settings"
+type = "forbidden"
+source_modules = ["mini_rag.application"]
+forbidden_modules = ["mini_rag.infrastructure.settings"]
+
+[[tool.importlinter.contracts]]
+name = "Outbound no importa settings"
+type = "forbidden"
+source_modules = ["mini_rag.infrastructure.outbound"]
+forbidden_modules = ["mini_rag.infrastructure.settings"]
+
+[[tool.importlinter.contracts]]
+name = "Presentacion no importa settings"
+type = "forbidden"
+source_modules = ["mini_rag.infrastructure.presentation"]
+forbidden_modules = ["mini_rag.infrastructure.settings"]
+
+[[tool.importlinter.contracts]]
+name = "Wiring no importa presentation"
+type = "forbidden"
+source_modules = ["mini_rag.infrastructure.wiring"]
+forbidden_modules = ["mini_rag.infrastructure.presentation"]
+
+[[tool.importlinter.contracts]]
+name = "Adaptadores inbound independientes"
+type = "independence"
+modules = [
+    "mini_rag.infrastructure.inbound.cli",
+    "mini_rag.infrastructure.inbound.http",
+    "mini_rag.infrastructure.inbound.ingestion",
+]
+
+[[tool.importlinter.contracts]]
+name = "Adaptadores outbound independientes"
+type = "independence"
+modules = [
+    "mini_rag.infrastructure.outbound.document",
+    "mini_rag.infrastructure.outbound.index",
+    "mini_rag.infrastructure.outbound.providers",
+]

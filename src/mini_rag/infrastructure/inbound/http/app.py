@@ -1,0 +1,156 @@
+"""Aplicación HTTP: expone los casos de uso de mini-rag."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from mini_rag import __version__
+from mini_rag.domain.errors import StaleIndexError
+from mini_rag.domain.models import Citation
+from mini_rag.infrastructure.settings import Settings
+from mini_rag.infrastructure.wiring import AskRuntime, build_ask_runtime
+
+_SCORE_DECIMALS = 6
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1)
+
+
+class MediaResponse(BaseModel):
+    kind: str
+    mime_type: str
+    digest: str
+    name: str = ""
+
+
+class CitationResponse(BaseModel):
+    id: str
+    source: str
+    section: str
+    text: str
+    page: int | None = None
+    media: list[MediaResponse] = Field(default_factory=list)
+    score: float
+
+
+class AskResponse(BaseModel):
+    answer: str
+    citations: list[CitationResponse]
+
+
+def create_app(runtime_factory: Callable[[], AskRuntime] | None = None) -> FastAPI:
+    """Crea la app; ``runtime_factory`` permite inyectar el runtime en pruebas."""
+    factory = runtime_factory or _default_runtime
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        runtime = factory()
+        application.state.runtime = runtime
+        try:
+            yield
+        finally:
+            runtime.close()
+
+    app = FastAPI(title="mini-rag", version=__version__, lifespan=lifespan)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.post("/ask", response_model=AskResponse)
+    def ask(request: AskRequest, http_request: Request) -> dict[str, object]:
+        _ensure_question(request.question)
+        runtime = _runtime(http_request)
+        _ensure_fresh(runtime)
+        try:
+            answer = runtime.ask(request.question)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        return {
+            "answer": answer.text,
+            "citations": [_citation_payload(citation) for citation in answer.citations],
+        }
+
+    @app.post("/chat")
+    def chat(request: AskRequest, http_request: Request) -> StreamingResponse:
+        _ensure_question(request.question)
+        runtime = _runtime(http_request)
+        _ensure_fresh(runtime)
+        try:
+            citations, tokens = runtime.ask.stream(request.question)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        return StreamingResponse(
+            _events(citations, tokens),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    return app
+
+
+def _default_runtime() -> AskRuntime:
+    return build_ask_runtime(Settings.from_env())
+
+
+def _runtime(request: Request) -> AskRuntime:
+    runtime: AskRuntime = request.app.state.runtime
+    return runtime
+
+
+def _ensure_question(question: str) -> None:
+    if not question.strip():
+        raise HTTPException(status_code=400, detail="la pregunta no puede estar vacía")
+
+
+def _ensure_fresh(runtime: AskRuntime) -> None:
+    try:
+        runtime.freshness()
+    except StaleIndexError as error:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{error}. Ejecuta `mini-rag-ingest`.",
+        ) from error
+
+
+def _citation_payload(citation: Citation) -> dict[str, object]:
+    return {
+        "id": citation.chunk_id,
+        "source": citation.source,
+        "section": citation.section,
+        "text": citation.text,
+        "page": citation.page,
+        "media": [
+            {
+                "kind": media.kind,
+                "mime_type": media.mime_type,
+                "digest": media.digest,
+                "name": media.name,
+            }
+            for media in citation.media
+        ],
+        "score": round(citation.score, _SCORE_DECIMALS),
+    }
+
+
+def _events(citations: Sequence[Citation], tokens: Iterator[str]) -> Iterator[str]:
+    yield _sse("citations", [_citation_payload(citation) for citation in citations])
+    try:
+        for token in tokens:
+            if token:
+                yield _sse("token", {"text": token})
+    except Exception as error:
+        yield _sse("error", {"detail": str(error)})
+        return
+    yield _sse("done", {})
+
+
+def _sse(event: str, data: object) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"

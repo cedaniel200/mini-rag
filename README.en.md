@@ -7,30 +7,33 @@
 
 [Español](README.md)
 
-A small, readable RAG: answers questions about a Markdown document using only
-that document.
+A small, readable RAG: answers questions about one or more documents
+(Markdown, plain text or PDF) using only those documents.
 
 ## What it does
 
-It takes a question, finds the most similar sections of the document and asks
-the model for an answer built from them. If the answer is not in the document,
+It takes a question, finds the most similar sections of the documents and asks
+the model for an answer built from them. If the answer is not in the documents,
 it says so.
 
 ## How it works
 
-1. **Split**: the document is divided by sections (`##`).
-2. **Embed**: each section becomes a vector and is stored on disk.
-3. **Answer**: the question is embedded, the closest sections are retrieved and
+1. **Extract and chunk**: each format is extracted into blocks (`##` sections,
+   paragraphs or pages) and a chunker turns them into chunks; by default it
+   splits blocks longer than 1800 characters with 180 characters of overlap.
+2. **Embed**: each chunk becomes a vector and is stored on disk.
+3. **Answer**: the question is embedded, the closest chunks are retrieved and
    the model answers with them as the only source.
 
-Ingestion runs when the document changes. Queries load the stored index and do
-not embed the document again.
+Ingestion runs when any document, the embedding model or the chunker
+configuration changes. Queries load the stored index and do not embed the
+documents again.
 
 ## Requirements
 
 - Python 3.11 or newer
 - [uv](https://docs.astral.sh/uv/)
-- An API key from [NVIDIA Build](https://build.nvidia.com)
+- An OpenAI-compatible API key (by default, from [NVIDIA Build](https://build.nvidia.com))
 
 ## Getting started
 
@@ -38,17 +41,173 @@ not embed the document again.
 git clone https://github.com/cedaniel200/mini-rag.git
 cd mini-rag
 uv sync --all-extras
-cp .env.example .env      # fill in NVIDIA_API_KEY
-uv run python app.py ingest
+cp .env.example .env      # fill in MINI_RAG_API_KEY
+uv run mini-rag-ingest
 ```
 
 `.env` is not committed: it holds the key. `.env.example` is, and documents the
 available variables.
 
-## Usage
+## Providers
+
+Models are configured per capability and per provider. Registered providers:
+
+- **`nvidia`**: OpenAI-compatible; chat and embeddings (default profile).
+- **`gemini`**: OpenAI-compatible; chat and embeddings.
+- **`anthropic`**: native; chat only (no embeddings).
+
+Default models:
+
+| Provider | Chat | Embeddings |
+|---|---|---|
+| `nvidia` | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `nvidia/nemotron-3.5-embed-8b` |
+| `gemini` | `gemini-3.8-flash` | `gemini-embedding-2-preview` |
+| `anthropic` | `claude-sonnet-5-5` | — (no embeddings) |
+
+They are overridden with `MINI_RAG_CHAT_MODEL` and `MINI_RAG_EMBEDDING_MODEL`.
+
+To get started you only need `MINI_RAG_API_KEY`: the default profile is `nvidia`
+(base URL and models come from it). If either side uses another provider or
+key, override it:
+
+- **Chat**: `MINI_RAG_CHAT_PROVIDER`, `MINI_RAG_CHAT_API_KEY`,
+  `MINI_RAG_CHAT_MODEL` and `MINI_RAG_CHAT_BASE_URL`.
+- **Embeddings**: `MINI_RAG_EMBEDDING_PROVIDER`,
+  `MINI_RAG_EMBEDDING_API_KEY`, `MINI_RAG_EMBEDDING_MODEL` and
+  `MINI_RAG_EMBEDDING_BASE_URL`.
+
+The profile only provides the defaults: these variables override them.
+
+Example with Gemini (OpenAI-compatible, chat and embeddings):
 
 ```bash
-uv run python app.py ask "How much water does honey contain?"
+MINI_RAG_CHAT_PROVIDER=gemini
+MINI_RAG_CHAT_API_KEY=...
+MINI_RAG_CHAT_MODEL=gemini-3.8-flash
+MINI_RAG_EMBEDDING_PROVIDER=gemini
+MINI_RAG_EMBEDDING_API_KEY=...
+MINI_RAG_EMBEDDING_MODEL=gemini-embedding-2-preview
+```
+
+Example with Anthropic for chat and NVIDIA for embeddings (Anthropic does not
+offer embeddings):
+
+```bash
+MINI_RAG_CHAT_PROVIDER=anthropic
+MINI_RAG_CHAT_API_KEY=...
+MINI_RAG_CHAT_MODEL=claude-sonnet-5-5
+MINI_RAG_EMBEDDING_PROVIDER=nvidia
+MINI_RAG_EMBEDDING_API_KEY=...
+```
+
+### Adding a provider
+
+Each provider lives in its own module under `infrastructure/outbound/providers/`.
+Adding one is creating its module and adding its entry in `registry.py`; removing
+it is deleting both. If it needs its own environment variables (region,
+deployment…), it reads and validates them in its own module. A provider may
+offer a single capability (chat or embeddings).
+
+- **OpenAI-compatible**: only profile(s) (`CHAT_PROFILE` and/or
+  `EMBEDDING_PROFILE`) and `build_chat`/`build_embedder` reusing
+  `openai_compatible.py` (like `nvidia.py` or `gemini.py`).
+- **Own API (not OpenAI-compatible)**: profile(s) + an **adapter** implementing
+  `LanguageModel` and/or `Embedder` (like `anthropic.py`).
+
+If you remove the default provider, change `DEFAULT_PROVIDER` in
+`providers/config.py`.
+
+## Vector store
+
+The default vector store is **numpy**: it stores `matrix.npy` and `chunks.json` under
+`MINI_RAG_INDEX_DIR` (default `index/`), with no external services. The manifest
+lives separately under `MINI_RAG_MANIFEST_DIR` (default `index/`).
+
+To use **Qdrant**:
+
+```bash
+uv sync --extra qdrant      # already included by `uv sync --all-extras`
+```
+
+```bash
+MINI_RAG_VECTOR_STORE=qdrant
+# Local mode (no server):
+MINI_RAG_QDRANT_PATH=qdrant-data
+# Or server:
+# MINI_RAG_QDRANT_URL=http://localhost:6333
+# MINI_RAG_QDRANT_API_KEY=
+MINI_RAG_QDRANT_COLLECTION=mini_rag
+```
+
+To use **PostgreSQL with `pgvector`**:
+
+```bash
+uv sync --extra postgres
+```
+
+```bash
+MINI_RAG_VECTOR_STORE=postgres
+MINI_RAG_POSTGRES_URL=postgresql://mini_rag:mini_rag@localhost:5432/mini_rag
+# MINI_RAG_POSTGRES_TABLE=mini_rag_chunks
+# MINI_RAG_POSTGRES_POOL_MIN_SIZE=1
+# MINI_RAG_POSTGRES_POOL_MAX_SIZE=10
+```
+
+It needs the `vector` extension in the database: the adapter runs
+`CREATE EXTENSION IF NOT EXISTS vector` and recreates the table on `replace`. It
+uses a connection pool (`psycopg_pool`) with
+`MINI_RAG_POSTGRES_POOL_MIN_SIZE` (default `1`) and
+`MINI_RAG_POSTGRES_POOL_MAX_SIZE` (default `10`).
+
+All three implement the `ChunkIndex` port (`replace` and `search`) and each lives
+in its own module (`numpy_index.py`, `qdrant_index.py`, `postgres_index.py`) with
+its config and adapter; `registry.py` imports them lazily. The manifest
+(`MINI_RAG_MANIFEST_DIR/manifest.json`) records the vector store in
+`ingestion_pipeline`: switching stores requires re-ingesting.
+
+To add another one (for example Milvus): create a module under
+`infrastructure/outbound/index/` exposing `config_from_env()` and `create_index(config)`
+with its config and adapter, add its entry to
+`infrastructure/outbound/index/registry.py`, and add it to the contract tests
+(`tests/infrastructure/test_chunk_index_contract.py`). To remove a store, delete
+its module and its registry entry. The domain and use cases do not change.
+
+## Ingestion
+
+The index is built by the `mini-rag-ingest` process (or
+`python -m mini_rag.infrastructure.inbound.ingestion`):
+
+```bash
+uv run mini-rag-ingest
+```
+
+The CLI and the HTTP endpoint only query the stored index: they do not ingest.
+Re-run ingestion when the documents, the embedding model or configuration, or the
+chunker change. The CLI detects a stale index and asks for re-ingestion; the HTTP
+endpoint checks freshness on every request and responds `409` if the index does
+not match, telling the user to run `mini-rag-ingest`.
+
+### Changing the documents
+
+1. Replace or add files. `MINI_RAG_DOCUMENT` accepts one path, several separated
+   by commas, or a folder with top-level `.md`, `.txt` and `.pdf` files (files
+   directly inside the folder only; no subfolders), sorted by name. Example:
+   `MINI_RAG_DOCUMENT=doc1.md,doc2.txt,doc3.pdf,doc4.md`. Documents cannot share
+   a name.
+2. If the paths change, update `MINI_RAG_DOCUMENT` in `.env`.
+3. Run `uv run mini-rag-ingest`.
+
+The `mini-rag ask` CLI fails until ingestion runs: the stored index belongs to
+other documents or to another embedding model.
+
+## Usage
+
+The already ingested index is queried in two ways: the **CLI** and the **HTTP endpoint**.
+
+### CLI
+
+```bash
+uv run mini-rag ask "How much water does honey contain?"
 ```
 
 ```text
@@ -62,12 +221,131 @@ Sections consulted: Composición
 If there is no index or the document changed since the last ingestion, `ask`
 detects it and asks for `ingest` before answering.
 
-## Automation (internal)
+To see the answer in fragments as it is generated:
 
-For the evaluation pipeline —the eval that runs in CI— and for inspecting the
-index there are two commands that are **not part of the published package**: they
-live in the source tree, run with `python -m`, and are not the interface for a
-user.
+```bash
+uv run mini-rag ask --stream "How much water does honey contain?"
+```
+
+In `--stream` mode the text is printed as it arrives and Markdown is stripped
+incrementally (same rules as the normal mode); the consulted sections are shown
+at the end.
+
+By default the CLI strips Markdown so the output reads in any terminal. If your
+viewer renders it (or you want raw Markdown):
+
+```bash
+uv run mini-rag ask --markdown "How much water does honey contain?"
+```
+
+`--markdown` also applies with `--stream` (the fragments are printed as is).
+
+### HTTP
+
+The HTTP endpoint is optional and separate from the CLI:
+
+```bash
+uv sync --extra http       # already included by `uv sync --all-extras`
+uv run mini-rag-http       # or: uv run python -m mini_rag.infrastructure.inbound.http
+```
+
+Variables: `MINI_RAG_HTTP_HOST` (default `127.0.0.1`) and
+`MINI_RAG_HTTP_PORT` (default `8000`). Except `/chat` (SSE), responses are UTF-8
+JSON. It has no authentication and serves the already ingested index (ingestion
+is the separate `mini-rag-ingest` process, not an endpoint).
+
+The service is built once on startup (index, embedder, model and PostgreSQL
+pool) and closed on shutdown. It checks index freshness on every request and
+responds `409` if it does not match the current documents, model or pipeline,
+telling the user to run `mini-rag-ingest`; re-ingesting does not require
+restarting the server. Invalid configuration prevents startup.
+
+#### `POST /ask`
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "How much water does honey contain?"}'
+```
+
+Response (`200`, `application/json`):
+
+```json
+{
+  "answer": "Hello. According to the document, honey contains 18 % water. Goodbye.",
+  "citations": [
+    {
+      "id": "46191f363bed71b9",
+      "source": "documento.md",
+      "section": "Composición",
+      "text": "La miel contiene un 18 % de agua.",
+      "page": null,
+      "media": [],
+      "score": 0.632906
+    }
+  ]
+}
+```
+
+- `page` is `null` except in PDF (page number); `media` is a list of
+  `{"kind", "mime_type", "digest", "name"}`.
+- `score` is cosine similarity rounded to 6 decimals.
+- Empty question (`""`): `422` (validation); whitespace only: `400` with
+  `{"detail": "la pregunta no puede estar vacía"}` (message in Spanish).
+- Stale index: `409` with
+  `{"detail": "<reason>. Ejecuta `mini-rag-ingest`."}`.
+
+#### `POST /chat`
+
+Same body as `/ask`; responds with SSE (`text/event-stream`):
+
+```bash
+curl -N -s -X POST http://127.0.0.1:8000/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"question": "How much water does honey contain?"}'
+```
+
+```text
+event: citations
+data: [{"id": "46191f363bed71b9", "source": "documento.md", "section": "Composición", "text": "La miel contiene un 18 % de agua.", "page": null, "media": [], "score": 0.632906}]
+
+event: token
+data: {"text": "Hello. "}
+
+event: token
+data: {"text": "According to the document, honey contains 18 % water. "}
+
+event: token
+data: {"text": "Goodbye."}
+
+event: done
+data: {}
+```
+
+- `citations` arrives before the tokens; each `event: token` is a fragment
+  (`{"text": "..."}`).
+- If the model fails with the stream already open: `event: error` with
+  `{"detail": "..."}` and no `event: done`.
+- Empty or whitespace-only question: same `422`/`400` as `/ask`.
+- Stale index: same `409` JSON as `/ask` before opening the SSE stream (not an
+  SSE event).
+
+#### `GET /health`
+
+```bash
+curl -s http://127.0.0.1:8000/health
+```
+
+```json
+{"status":"ok"}
+```
+
+## QA (internal)
+
+The QA layer (`mini_rag.qa`) has two internal commands for the evaluation
+pipeline —the eval that runs in CI— and for inspecting the index. They are **not
+part of the published package**: they live in the source tree, run with
+`python -m`, and are not the interface for a user.
 
 ```bash
 uv run python -m mini_rag.qa.trace "How much water does honey contain?"
@@ -81,16 +359,19 @@ the chunks, without calling the chat model.
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "question": "How much water does honey contain?",
   "answer": "Hello. According to the document…",
   "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "citations": [
     {
       "id": "46191f363bed71b9",
+      "source": "documento.md",
       "section": "Composición",
-      "score": 0.632906,
-      "text": "…"
+      "page": null,
+      "text": "…",
+      "media": [],
+      "score": 0.632906
     }
   ]
 }
@@ -103,57 +384,136 @@ the chunks, without calling the chat model.
 
 `retrieve` returns the same object without `answer` or `model`.
 
-The published wheel excludes `mini_rag.qa`: whoever installs the product does not
-get these commands.
-
-## Changing the document
-
-1. Replace `documento.md` with the new one, using `##` sections.
-2. If the name changes, update `MINI_RAG_DOCUMENT` in `.env`.
-3. Run `uv run python app.py ingest`.
-
-`ask` fails until ingestion runs: the stored index belongs to the previous
-document.
+The published **wheel** (the installable `.whl` package published to install the
+product) excludes `mini_rag.qa`: whoever installs the product does not get these
+commands.
 
 ## Layout
 
 ```text
 src/mini_rag/
-├── domain/           # models and ports, no dependencies
-├── application/      # use cases: ingestion, retrieval and query
-├── infrastructure/   # NVIDIA, numpy, file reading
-└── qa/               # internal commands: trace and retrieval
-docs/                 # terminal example for the README
-scripts/              # prepares the practice branch
-app.py                # entry point for `python app.py`
-documento.md          # sample document
-index/                # generated by `ingest`; not committed
-traces/               # traces from the internal surface; not committed
+├── domain/                    # models and ports, no dependencies
+├── application/               # use cases: ingestion, retrieval and query
+├── infrastructure/
+│   ├── inbound/               # inbound adapters
+│   │   ├── cli/               # `mini-rag` (ask)
+│   │   ├── http/              # `mini-rag-http` (FastAPI)
+│   │   └── ingestion/         # `mini-rag-ingest`
+│   ├── outbound/              # outbound adapters
+│   │   ├── document/          # extractors, parsers, chunkers
+│   │   ├── index/             # NumPy, Qdrant, PostgreSQL and manifest
+│   │   └── providers/         # model profiles and clients
+│   ├── presentation/          # shared presentation utility (Markdown)
+│   ├── settings.py            # application settings
+│   └── wiring.py              # composition root
+└── qa/                        # internal commands: trace and retrieval
+docs/                          # terminal example for the README
+scripts/                       # prepares the practice branch
+documento.md                   # sample document
+index/                         # generated by `ingest`; not committed
+traces/                        # traces from the internal surface; not committed
 ```
+
+### Architecture
+
+Dependencies point inward:
+
+- **`domain/`**: models and ports; only depends on the standard library.
+- **`application/`**: use cases; depends only on `domain`.
+- **`infrastructure/outbound/`**: implements ports (documents, indexes, providers); depends on `domain`.
+- **`infrastructure/inbound/`**: entry points (`cli`, `http`, `ingestion`); calls `application` and `wiring`, and does not import `outbound` directly.
+- **`infrastructure/presentation/`**: shared pure utilities; no external dependencies.
+- **`infrastructure/wiring.py`**: the only composition root connecting inbound and outbound.
+- **`qa/`**: internal inspection surface, outside the wheel.
+
+The layer contracts live in `[tool.importlinter]` (`pyproject.toml`) and
+`tests/architecture/test_layers.py` runs them inside `pytest` (you can also run
+`uv run lint-imports`). `inbound` and `outbound` do not import each other
+directly; `wiring.py` is the only bridge.
+
+### Removing adapters
+
+Ingestion (`infrastructure/inbound/ingestion/`, `mini-rag-ingest` script), the
+query CLI (`infrastructure/inbound/cli/`, `mini-rag` script) and HTTP
+(`infrastructure/inbound/http/`, `mini-rag-http` script) are separate
+inbound adapters: all call the same use cases and `wiring.py`. To remove one:
+
+- **Remove HTTP**: delete `src/mini_rag/infrastructure/inbound/http/`, the `http` extra, the
+  `mini-rag-http` script and `tests/http/`.
+- **Remove CLI**: delete `src/mini_rag/infrastructure/inbound/cli/`, the `mini-rag` script and their
+  tests; the endpoint keeps working and `mini-rag-ingest` still indexes.
+- **Remove ingestion**: delete `src/mini_rag/infrastructure/inbound/ingestion/`, the `mini-rag-ingest`
+  script and its tests.
+
+When removing any of them (or an outbound adapter: provider or vector store),
+also remove its entry from `[tool.importlinter]` in `pyproject.toml` and run
+`uv run pytest` (or `uv run lint-imports`).
+
+`mini_rag.qa` is a shared internal surface (it depends on neither CLI nor HTTP);
+it can be kept or removed separately in a fork.
 
 ## Decisions
 
-- **numpy in memory** instead of a vector database. The document is small and
-  this keeps the ranking readable in code. A lightweight vector database is the
-  pending improvement.
-- **Ports and adapters**: the use case does not know about NVIDIA. Switching
-  providers means changing one file in `infrastructure`.
+- **Interchangeable vector store**: `ChunkIndex` (`replace`/`search`) has three
+  implementations: `NumpyIndex` (default, no services), `QdrantIndex` and
+  `PostgresIndex` with `pgvector` (optional). Each lives with its config and
+  adapter in its own module and is registered in `outbound/index/registry.py` with lazy
+  imports. `MINI_RAG_VECTOR_STORE` selects the store and it is recorded in
+  `ingestion_pipeline`; switching it requires re-ingesting. Adding another one
+  (e.g. Milvus) is a new module + a registry entry; removing one is deleting the
+  module and the entry. Contract tests run against all of them.
+- **CLI, HTTP and ingestion separated**: all are inbound adapters over the same
+  use cases; ingestion is a separate batch process (`mini-rag-ingest`) and
+  `mini_rag.qa` is internal and shared. Each can be removed without touching the
+  core.
+- **Shared presentation utilities**: `infrastructure/presentation/markdown.py` holds Markdown
+  cleanup (whole text and incremental stream), reusable by any inbound adapter.
+- **Pluggable provider per profile and capability**: chat and embeddings are
+  configured separately (provider, key, URL and model). Each provider lives with
+  its profiles and adapter in its module
+  (`infrastructure/outbound/providers/nvidia.py`) and is registered in `registry.py` with
+  lazy imports; adding one is a module and an entry, removing it is deleting
+  both. OpenAI-compatible providers reuse `openai_compatible.py`; one with its
+  own API implements its adapter.
+- **Ports and adapters**: the use case knows neither the provider nor the
+  model. Switching model or provider is changing configuration and a profile.
 - **Ingestion separated from query**: `ingest` embeds and saves; `ask` loads the
   index. It avoids embedding the document on every question.
 - **The index is an artifact**: `index/` is not committed. Ingestion stores the
-  document hash and is idempotent: if nothing changed, it does not call the
-  model again.
-- **The index is bound to the document and the model**: changing the embedding
-  model leaves vectors from different spaces. You must re-ingest, and the index
-  does not detect it on its own.
+  document hash and is idempotent: if the document, the embedding model and the
+  ingestion pipeline did not change, it does not call the model again.
+- **The index is bound to the document, the model and the ingestion pipeline**:
+  the manifest (`index/manifest.json`) carries `schema_version` and stores
+  `documents` (source and hash of each document), `embedding` (provider, model,
+  dimension, modalities and input schema) and `ingestion_pipeline` (ingestion
+  steps; today the chunker fingerprint). If the document, the embedding
+  configuration, the ingestion pipeline or the schema changes, `ingest`
+  reindexes and `ask` detects it before answering.
+- **Embeddings by role and capability**: `Embedder` separates
+  `embed_documents` and `embed_query`, and receives `EmbeddingInput` (text or
+  media parts). The profile declares `modalities` and the manifest stores
+  `input_schema` (`parts-v1`). The current OpenAI-compatible adapter rejects
+  media with a clear error; a future multimodal adapter implements the same
+  port.
+- **Content in parts**: each chunk stores `parts` (text or `MediaRef`); its `id`
+  derives from source, section, page and parts. Citations include source, page
+  and media references; media bytes do not live in the domain.
+- **Extraction and chunking separated**: each format (Markdown, plain text and
+  PDF; PDF with `pypdf`, pure Python) is a `DocumentExtractor` that returns
+  normalized blocks (section, page, parts); a `Chunker` turns them into chunks.
+  Strategies: `blocks` (one per block) and `size` (character limit with overlap,
+  1800/180 by default), configured with `MINI_RAG_CHUNKER`,
+  `MINI_RAG_CHUNK_MAX_CHARS` and `MINI_RAG_CHUNK_OVERLAP`. The limit is in
+  characters, not tokens; scanned PDFs without text are not read.
 - **Chat model without reasoning**: Nemotron 3.5 Super can reason before
-  answering; it is disabled with `MINI_RAG_ENABLE_THINKING=false` so the reply
-  is direct and keeps the greeting, the answer and the goodbye separate.
-- **Content-derived id**: each chunk identifies source, section and text.
-  Re-ingesting does not duplicate, and it is the key for the future *upsert* in
-  a database.
-- **32,768-token embeddings**: the embedding model truncates long inputs;
-  document sections must fit in that limit.
+  answering; the NVIDIA profile disables it with
+  `chat_template_kwargs.enable_thinking=false` so the reply is direct and keeps
+  the greeting, the answer and the goodbye separate.
+- **Content-derived id**: each chunk identifies source, section, page and
+  parts. Re-ingesting does not duplicate, and it is the key for the future
+  *upsert* in a database.
+- **32,768-token embeddings**: the embedding model truncates long inputs; by
+  default the chunker limits chunks to 1800 characters, configurable.
 - **One question per run**: there is no conversation and no memory between
   questions.
 - **Separate internal surface**: the trace and the retrieval live in
@@ -164,14 +524,18 @@ traces/               # traces from the internal surface; not committed
 ## Tests
 
 ```bash
-uv run pytest
+uv run pytest          # includes the architecture contracts (Import Linter)
 uv run ruff check .
+uv run lint-imports    # direct report of the architecture contracts
 ```
 
 Tests cover the domain, the retrieval, the ingestion, the use case and the
 client with a simulated HTTP session. **Evaluating the quality of the model
 answers is still pending**: today the app is tested for working, not for
 answering well.
+
+For the PostgreSQL integration tests, export `MINI_RAG_TEST_POSTGRES_URL` (in CI
+it is set with the `pgvector` service).
 
 ## Practice
 
@@ -191,17 +555,26 @@ repository, so it just removes `evals/` and renames the workflow, without a bran
 ## CI
 
 - `ci.yml`: lint, formatting and tests on every push and pull request. No secrets.
-- `ingest.yml`: re-indexes when the document or the code changes, using the key
-  from a secret, and uploads the index as an artifact.
+- `ingest.yml`: re-indexes when the document or the code changes. It uses the
+  `MINI_RAG_API_KEY` secret (Settings → Secrets and variables → Actions) and
+  uploads the index as an artifact.
 
 ## Limitations
 
-- A single document.
-- Without `##` sections, the whole document is indexed as a single chunk.
+- A folder in `MINI_RAG_DOCUMENT` is not scanned recursively: only its direct
+  files.
+- Without `##` sections, a whole Markdown file is a single block (the chunker
+  may split it by size).
+- Size chunking counts characters, not tokens: adjust
+  `MINI_RAG_CHUNK_MAX_CHARS` if your model has a strict limit.
+- Scanned PDFs (images only) have no extractable text: they need OCR before
+  indexing.
 - No conversation: every question is independent.
 - Model identifiers expire: a 410 with "end of life" means choosing another
   one from the account catalog.
-- The prompt is in Spanish and assumes a Spanish document.
+- The prompt is in Spanish and assumes Spanish documents.
+- The HTTP endpoint has no authentication: expose it only locally or behind a
+  proxy.
 
 ## License
 
