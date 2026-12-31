@@ -1,0 +1,34 @@
+
+description: "Evaluación mini-RAG - Reto 5"
+
+prompts:
+  - "{{query}}"
+
+providers:
+  - id: "python:provider.py"
+    config:
+      pythonExecutable: "C:\\Users\\Dario Torres\\Documents\\mini-rag\\.venv\\Scripts\\python.exe"
+
+tests:
+  - description: "La respuesta comienza con un saludo y termina con Hasta luego"
+    vars:
+      query: "¿Qué es la miel?"
+    assert:
+      - type: "regex"
+        value: "^(Hola|Buenos días|Buen día|Saludos)"
+      - type: "regex"
+        value: "Hasta luego\\s*[.!?]*$"
+
+  - description: "La pregunta fuera del documento solicita reformular"
+    vars:
+      query: "¿Cuál es la capital de Francia?"
+    assert:
+      - type: "icontains"
+        value: "reformul"
+
+  - description: "La respuesta reconoce información ausente del documento"
+    vars:
+      query: "¿La miel sirve para curar heridas?"
+    assert:
+      - type: "icontains"
+        value: "no aparece en el documento"
